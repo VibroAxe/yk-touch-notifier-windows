@@ -17,6 +17,10 @@ var (
 	showSign = prompt.Instruction{Show: true, Kind: session.Sign}
 	showAuth = prompt.Instruction{Show: true, Kind: session.Authenticate}
 	hide     = prompt.Instruction{Show: false}
+
+	signPromptHighlight = prompt.Instruction{Show: true, Kind: session.Sign, Highlight: prompt.PromptHighlight}
+	signScreenHighlight = prompt.Instruction{Show: true, Kind: session.Sign, Highlight: prompt.ScreenHighlight}
+	authPromptHighlight = prompt.Instruction{Show: true, Kind: session.Authenticate, Highlight: prompt.PromptHighlight}
 )
 
 // script drives a Controller (Threshold 250 ms) through calls and collects
@@ -103,6 +107,37 @@ func TestTouchPromptController(t *testing.T) {
 			want: []given{{ms(300), showAuth}, {ms(12000), hide}, {ms(13700), showSign}, {ms(14700), hide}},
 		},
 		{
+			name: "highlights the prompt 5 s after showing, then the screen 5 s later",
+			calls: []call{
+				started(ms(0), session.Sign), tick(ms(250)),
+				tick(ms(5249)), tick(ms(5250)),
+				tick(ms(10249)), tick(ms(10250)),
+				tick(ms(30000)), ended(ms(31000)),
+			},
+			want: []given{{ms(250), showSign}, {ms(5250), signPromptHighlight}, {ms(10250), signScreenHighlight}, {ms(31000), hide}},
+		},
+		{
+			name:  "a touch within 5 s is never highlighted",
+			calls: []call{started(ms(0), session.Sign), tick(ms(250)), ended(ms(4000)), tick(ms(5250)), tick(ms(10250))},
+			want:  []given{{ms(250), showSign}, {ms(4000), hide}},
+		},
+		{
+			name: "the next Touch Wait starts unhighlighted",
+			calls: []call{
+				started(ms(0), session.Authenticate), tick(ms(250)), tick(ms(5250)), ended(ms(6000)),
+				started(ms(7000), session.Sign), tick(ms(7250)), ended(ms(8000)),
+			},
+			want: []given{{ms(250), showAuth}, {ms(5250), authPromptHighlight}, {ms(6000), hide}, {ms(7250), showSign}, {ms(8000), hide}},
+		},
+		{
+			name: "a new kind while shown keeps the highlight reached",
+			calls: []call{
+				started(ms(0), session.Authenticate), tick(ms(250)), tick(ms(5250)),
+				started(ms(6000), session.Sign), tick(ms(10250)),
+			},
+			want: []given{{ms(250), showAuth}, {ms(5250), authPromptHighlight}, {ms(6000), signPromptHighlight}, {ms(10250), signScreenHighlight}},
+		},
+		{
 			name:  "ended with nothing shown or pending gives nothing",
 			calls: []call{ended(ms(0)), tick(ms(500))},
 			want:  nil,
@@ -127,7 +162,15 @@ func TestNextDeadlineSaysWhenToTick(t *testing.T) {
 		t.Fatalf("got %v, %v; want %v", d, ok, ms(1250))
 	}
 	c.Tick(ms(1250))
+	if d, ok := c.NextDeadline(); !ok || !d.Equal(ms(6250)) {
+		t.Fatalf("shown: got %v, %v; want the prompt highlight at %v", d, ok, ms(6250))
+	}
+	c.Tick(ms(6250))
+	if d, ok := c.NextDeadline(); !ok || !d.Equal(ms(11250)) {
+		t.Fatalf("prompt highlighted: got %v, %v; want the screen highlight at %v", d, ok, ms(11250))
+	}
+	c.Tick(ms(11250))
 	if _, ok := c.NextDeadline(); ok {
-		t.Fatal("once shown, no tick is needed until something changes")
+		t.Fatal("fully highlighted: no tick is needed until something changes")
 	}
 }

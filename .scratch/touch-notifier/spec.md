@@ -86,8 +86,9 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 
 17. As a YubiKey user, I want the Touch Prompt on the monitor that holds the
     window I am working in, so that it appears where I am looking.
-18. As a YubiKey user, I want the Touch Prompt at the top centre of that
-    monitor, so that it is visible but not over what I am typing.
+18. As a YubiKey user, I want the Touch Prompt in the middle of the window I
+    am working in, so that it appears where my eyes already are, even on an
+    ultrawide monitor.
 19. As a YubiKey user, I want the Touch Prompt never to take keyboard focus,
     so that my typing keeps going to the terminal or pinentry.
 20. As a YubiKey user, I want clicks to pass through the Touch Prompt (except
@@ -189,6 +190,22 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 56. As a YubiKey user, I want both programs to be single executables with no
     runtime to install, so that installation is just copying files.
 
+### Escalation and appearance (added after the first live use)
+
+57. As a YubiKey user, I want a pulsing glow to appear round the Touch Prompt
+    (the Prompt Highlight) if I have not touched the key after 5 s, so that a
+    prompt I missed catches my eye.
+58. As a YubiKey user, I want a pulsing glow round the whole monitor (the
+    Screen Highlight) if I still have not touched after 10 s, so that I notice
+    even when looking elsewhere on the screen.
+59. As a YubiKey user, I want the Touch Prompt itself to stay still (only the
+    highlights pulse), so that its text is always easy to read.
+60. As a YubiKey user, I want to choose whether the Touch Prompt sits in the
+    middle or the upper third of the window, so that it suits how I work.
+61. As a YubiKey user, I want to set the colours of the Touch Prompt, the
+    Prompt Highlight and the Screen Highlight, so that they suit my screens and
+    eyes.
+
 ## Implementation Decisions
 
 ### Shape
@@ -289,7 +306,10 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 - On `started`: if not paused, schedule show after the Threshold
   (default 250 ms).
-- On `ended`: cancel any scheduled show; hide.
+- On `ended`: cancel any scheduled show; hide, with any highlight.
+- Escalation while shown: Prompt Highlight 5 s after showing, Screen
+  Highlight 5 s after that. A new kind while shown keeps the highlight
+  reached; the next Touch Wait starts unhighlighted.
 - Safety limit: hide 60 s after showing.
 - Close button: hide for the current Card Operation only.
 - "Show test prompt": show for 3 s regardless of pause.
@@ -298,10 +318,18 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 - Borderless, topmost, layered, no-activate, click-through except the close
   button, excluded from the taskbar and Alt+Tab.
-- Placed top centre of the monitor holding the foreground window, about
-  400 × 80 logical pixels, semi-transparent; per-monitor DPI aware.
-- Text: "Touch your YubiKey to sign", "… to authenticate (SSH)", "… to
-  decrypt", each with its own icon or colour.
+- Placed in the middle of the foreground window (DWM frame bounds), kept
+  within its monitor's work area; the middle of that monitor's work area if
+  there is no suitable foreground window. 560 × 120 logical pixels, rounded
+  corners, navy, slightly translucent; per-monitor DPI aware.
+- Text: a fingerprint icon, "Touch your YubiKey" and below it "to sign", "to
+  authenticate (SSH)" or "to decrypt"; Sign, Authenticate and Decrypt also get
+  their own icon or colour (ticket 05).
+- Prompt Highlight: a soft glow round the Touch Prompt, pale blue fading to
+  blue, pulsing once every 2 s. Screen Highlight: a soft glow lining the edges
+  of the monitor, deep orange fading to red, pulsing once a second. Both are
+  separate click-through, no-activate windows with per-pixel alpha, fade in
+  and sit below the Touch Prompt; the Touch Prompt never pulses.
 - Tray icon with: Pause prompts / Resume prompts, Show test prompt, Open
   settings file, Open log folder, Quit.
 
@@ -309,7 +337,13 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 - One JSON file in `%APPDATA%\yk-touch-notifier-windows\`, read by both
   programs: `thresholdMs` (250), `scdaemonMode` (`"server"` |
-  `"multi-server"`, default `"server"`), `relayLog` (false).
+  `"multi-server"`, default `"server"`), `relayLog` (false), and for the
+  Touch Prompt (ticket 05): `promptPosition` (`"centre"` | `"upperThird"`,
+  default `"centre"`), `promptColour` (`"#1F2A44"`),
+  `promptHighlightColour` (`"#3C82FF"`), `screenHighlightColour`
+  (`"#FF6E00"`). Colours are `#RRGGBB`. Today's glows fade between two
+  fixed colours (#B9DCFF to #3C82FF, and #FF6E00 to #D21900); how one
+  setting drives each fade is settled in ticket 05.
 - Missing file, missing keys or invalid values fall back to defaults; the Relay
   never fails because of settings.
 - Changing `scdaemonMode` or `relayLog` takes effect the next time gpg-agent
@@ -356,8 +390,8 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   re-recorded through the real Relay with its log on. They hold command names
   and keywords only and are safe to commit.
 - **Seam 2: Touch Prompt Controller.** Go tests with a fake clock: show after
-  the Threshold; no show when `ended` arrives first; hide on `ended`; 60 s
-  safety hide; pause; close button for this operation only; test prompt.
+  the Threshold; no show when `ended` arrives first; hide on `ended`;
+  Prompt Highlight at 5 s and Screen Highlight at 10 s; 60 s safety hide; pause; close button for this operation only; test prompt.
 - Small unit tests outside the seams: Event Channel message round-trip;
   argument rewriting per `scdaemonMode`; scdaemon path resolution with
   registry value present, absent and pointing nowhere; settings defaults on

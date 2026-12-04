@@ -30,6 +30,14 @@ _Avoid_: touch pending, touch event
 What is shown on screen during a Touch Wait.
 _Avoid_: popup, HUD, toast, notification
 
+**Prompt Highlight**:
+A pulsing glow round the Touch Prompt, added when a Touch Wait goes on for 5 s after the Touch Prompt appears.
+_Avoid_: border, halo
+
+**Screen Highlight**:
+A pulsing glow round the edges of the whole monitor, added 5 s after the Prompt Highlight.
+_Avoid_: screen flash, frame
+
 **Threshold**:
 How long a Touch Wait must last before the Touch Prompt appears.
 _Avoid_: delay, timeout

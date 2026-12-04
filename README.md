@@ -12,9 +12,12 @@ It covers everything that goes through the Windows gpg-agent:
 
 FIDO2 and PIV are out of scope.
 
-> **Status: early implementation.** The Go Relay passes GnuPG traffic through
-> (ticket 02). It does not yet recognise Touch Waits, and there is no Notifier
-> or installer yet. Nothing here is ready to install.
+> **Status: early implementation.** The Relay passes GnuPG traffic through and
+> recognises Touch Waits; the Notifier shows the Touch Prompt in the middle of
+> the window you are working in, adding a glow round it after 5 s and round
+> the whole monitor after 10 s (tickets 02 to 04). There are no settings for
+> the prompt, no tray icon and no installer yet, so nothing here is ready to
+> install.
 
 ## How it works
 

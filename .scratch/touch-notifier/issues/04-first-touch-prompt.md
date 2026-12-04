@@ -41,3 +41,20 @@ authenticate (SSH)" / "… to decrypt", hiding it when the Touch Wait ends.
   - Notifier restarted without restarting GnuPG: prompt shown again.
 - The Relay also sends a final `ended` if it loses gpg-agent or scdaemon mid
   Touch Wait, so no prompt is left behind.
+
+2026-12-04, addendum: in live use the top-centre prompt went unnoticed on the
+5120 px ultrawide. A throwaway prototype tried eight variants (discarded, not
+kept); the chosen design is now in the Notifier:
+
+- the Touch Prompt is a 560 × 120 navy box with a fingerprint icon, "Touch
+  your YubiKey" and "to sign" / "to authenticate (SSH)" / "to decrypt", in the
+  middle of the foreground window, per-monitor DPI aware;
+- it escalates: Prompt Highlight (pale-blue glow round the box, 2 s pulse)
+  5 s after showing, Screen Highlight (deep orange/red glow round the monitor,
+  1 s pulse) 5 s later; the box itself never pulses;
+- seam 2 tests: highlight at 5 s and 10 s, none if touched sooner, the next
+  Touch Wait starts unhighlighted, a new kind keeps the highlight reached;
+- checked live over the Event Channel: each stage appears on time, focus never
+  moves, everything hides on `ended`, the next Touch Wait starts plain.
+
+Settings for position and colours move to ticket 05.
