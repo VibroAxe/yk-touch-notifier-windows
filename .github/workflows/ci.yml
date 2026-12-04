@@ -1,0 +1,87 @@
+# Test and build on every push and pull request; publish a release when a
+# version tag (v1.2.3) is pushed.
+#
+# The repository uses SHA-256 object IDs, so it is fetched by hand rather than
+# with actions/checkout, which sets up a SHA-1 repository.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out (SHA-256 repository)
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch --quiet --no-tags --depth 1 origin $env:GITHUB_SHA
+          git checkout --quiet --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Format, vet and test
+        shell: pwsh
+        run: |
+          $unformatted = gofmt -l .
+          if ($unformatted) { "Not gofmt-formatted:"; $unformatted; exit 1 }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 12))" }
+          New-Item -ItemType Directory dist | Out-Null
+          go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/yktn-relay.exe ./cmd/yktn-relay
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/yktn-notifier.exe ./cmd/yktn-notifier
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item install.ps1, uninstall.ps1, install-common.ps1, README.md, LICENSE dist/
+          ./dist/yktn-relay.exe --yktn-version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yk-touch-notifier-windows
+          path: dist/
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: yk-touch-notifier-windows
+          path: yk-touch-notifier-windows
+
+      - name: Package and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "yk-touch-notifier-windows-$env:GITHUB_REF_NAME.zip"
+          Compress-Archive -Path yk-touch-notifier-windows/* -DestinationPath $zip
+          $files = @($zip) + (Get-ChildItem yk-touch-notifier-windows/*.exe | ForEach-Object FullName)
+          $sums = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
+          $sums | Set-Content -Encoding ascii SHA256SUMS.txt
+          gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title $env:GITHUB_REF_NAME --generate-notes

@@ -27,7 +27,20 @@ import (
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/settings"
 )
 
+// version is set at release build time (-ldflags "-X main.version=v1.2.3").
+var version = "dev"
+
+// versionFlag makes the Relay print its version and exit without starting
+// scdaemon. The installer uses it to check Windows will run the Relay before
+// pointing gpg-agent at it. It is not an scdaemon option, so gpg-agent never
+// passes it.
+const versionFlag = "--yktn-version"
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == versionFlag {
+		fmt.Println("yktn-relay", version)
+		return
+	}
 	os.Exit(run())
 }
 

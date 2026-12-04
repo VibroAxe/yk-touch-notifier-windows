@@ -373,13 +373,26 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 - Per-user install to `%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\`;
   no administrator rights.
-- `install.ps1`: copies the executables; adds an `HKCU` Run entry for the
-  Notifier and starts it; shows the exact
-  `scdaemon-program <path to yktn-relay.exe>` line, adds it to
-  `%APPDATA%\gnupg\gpg-agent.conf` only after confirmation; runs
-  `gpgconf --kill all`.
-- `uninstall.ps1`: removes only that line, runs `gpgconf --kill all`, stops
-  the Notifier, removes the Run entry and the files.
+- Programs come from a release (built by GitHub Actions on a version tag:
+  a zip of both executables, the scripts, README and LICENSE, plus
+  `SHA256SUMS.txt`). `install.ps1` uses executables next to it or in
+  `-From`; only in a source checkout without them does it build with Go.
+- `install.ps1`: copies the executables (stopping only an installed Notifier
+  first; replacing a Relay gpg-agent holds needs `gpgconf --kill all`, asked
+  first); removes the internet mark; runs `yktn-relay.exe --yktn-version` and
+  stops, leaving `gpg-agent.conf` untouched, if Windows will not run it; adds
+  an `HKCU` Run entry for the Notifier and starts it (stopping any other
+  Notifier, which would hold the Event Channel); shows the exact
+  `scdaemon-program <path to yktn-relay.exe>` line for the `gpg-agent.conf`
+  that `gpgconf --list-dirs homedir` names, adds it only after confirmation
+  (any other `scdaemon-program` line is turned into a marked comment) and runs
+  `gpgconf --kill all`. Idempotent: never a second line.
+- `uninstall.ps1`: removes only that line and turns marked comments back,
+  leaving every other byte of `gpg-agent.conf` unchanged; runs
+  `gpgconf --kill all`; stops the installed Notifier; removes the Run entry
+  and the files; keeps settings and logs unless `-RemoveSettings`.
+- Edits keep the file's line endings and any byte-order mark; a file that is
+  not UTF-8 is refused rather than rewritten.
 - Gpg4win upgrades need nothing: `gpg-agent.conf` survives, and the Relay finds
   scdaemon afresh each start.
 

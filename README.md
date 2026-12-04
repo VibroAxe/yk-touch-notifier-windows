@@ -16,8 +16,8 @@ FIDO2 and PIV are out of scope.
 > recognises Touch Waits; the Notifier shows the Touch Prompt in the middle of
 > the window you are working in, adding a glow round it after 5 s and round
 > the whole monitor after 10 s, with a close button and settings for its
-> position and colours (tickets 02 to 05). There is no tray icon and no
-> installer yet, so nothing here is ready to install.
+> position and colours (tickets 02 to 05), and installs per user without
+> administrator rights. The tray icon (pause, test prompt) is still to come.
 
 ## How it works
 
@@ -39,7 +39,7 @@ gpg / ssh / git
   keywords, never arguments or data. That is enough to tell when the card
   has accepted the PIN and is waiting for a touch. It never shows a prompt
   while pinentry is asking for the PIN.
-- **Notifier:** a tray program that draws a small always-on-top prompt. The
+- **Notifier:** a background program that draws an always-on-top prompt. The
   prompt never takes focus, and it says whether the card is waiting to
   **sign**, **authenticate (SSH)** or **decrypt**.
 - **Failure safety:** if the Notifier is not running or crashes, GnuPG
@@ -48,6 +48,71 @@ gpg / ssh / git
 Both programs are written in Go, as single executables with no runtime to
 install.
 
+## Install
+
+1. Download `yk-touch-notifier-windows-<version>.zip` from
+   [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases)
+   and unzip it. `SHA256SUMS.txt` on the same page lets you check the download.
+2. In the unzipped folder, run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+The installer copies both programs to
+`%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` and checks that Windows
+will run the Relay. If Windows won't, it stops without touching GnuPG. It then
+starts the Notifier now and whenever you sign in. Finally, it shows the
+`scdaemon-program` line for `gpg-agent.conf`. Only if you agree does it add the
+line and restart GnuPG's daemons. Any other `scdaemon-program` line is turned
+into a comment, and uninstall turns it back. Running the installer again
+upgrades in place and never adds a second line.
+
+From a source checkout, `install.ps1` uses `yktn-relay.exe` and
+`yktn-notifier.exe` if they sit next to it, or the folder given with
+`-From`. Otherwise it builds them with Go. `-Yes` answers every question.
+
+## Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+This removes the `scdaemon-program` line, turns back anything install turned
+into a comment, and leaves the rest of `gpg-agent.conf` exactly as it was. It
+then restarts GnuPG's daemons and stops the Notifier. Finally, it removes the
+sign-in entry and the programs. Settings and logs are kept unless you add
+`-RemoveSettings`.
+
+## Settings
+
+`%APPDATA%\yk-touch-notifier-windows\settings.json`. Every key is optional,
+and a missing or invalid value uses the default:
+
+```json
+{
+  "thresholdMs": 250,
+  "promptPosition": "centre",
+  "promptColour": "#1F2A44",
+  "promptHighlightColour": ["#B9DCFF", "#3C82FF"],
+  "screenHighlightColour": ["#FF6E00", "#D21900"],
+  "promptHighlightAfterMs": 5000,
+  "screenHighlightAfterMs": 10000,
+  "scdaemonMode": "server",
+  "relayLog": false
+}
+```
+
+- `promptPosition`: `"centre"` or `"upperThird"` of the window you are
+  working in.
+- Highlight colours: one colour, or a pair `[edge, fade]`.
+- Highlight delays: milliseconds after the prompt appears. `0` turns it on at
+  once and `-1` turns it off.
+- `scdaemonMode` (`"server"` or `"multi-server"`, see
+  [ADR-0005](docs/adr/0005-relay-runs-scdaemon-in-server-mode.md)) and
+  `relayLog` take effect after `gpgconf --kill all`. The Notifier reads its
+  settings when it starts.
+
 ## Safety
 
 - **PINs:** PINs pass through the Relay on their way to scdaemon. The Relay
@@ -55,7 +120,7 @@ install.
   [ADR-0003](docs/adr/0003-relay-reads-keywords-only.md).
 - **Pipe messages:** only "a touch is needed for X" and "it ended" leave the
   Relay. The pipe is limited to your Windows account.
-- **Rollback:** remove the `scdaemon-program` line from
+- **Rollback by hand:** remove the `scdaemon-program` line from
   `%APPDATA%\gnupg\gpg-agent.conf`, then run:
 
   ```powershell
@@ -91,6 +156,15 @@ go test ./...
 ```powershell
 go build -o bin\yktn-relay.exe ./cmd/yktn-relay
 ```
+```powershell
+go build -ldflags -H=windowsgui -o bin\yktn-notifier.exe ./cmd/yktn-notifier
+```
+
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same checks and
+builds on every push. Pushing a version tag (`git tag v0.1.0`, then
+`git push origin v0.1.0`) publishes a release with the zip and its checksums.
+The repository uses SHA-256 object IDs, so the workflow fetches it by hand
+rather than with `actions/checkout`.
 
 The throwaway C# prototype that proved the approach (`scdproxy.cs`) has been
 removed; it remains in the git history, and its findings are in

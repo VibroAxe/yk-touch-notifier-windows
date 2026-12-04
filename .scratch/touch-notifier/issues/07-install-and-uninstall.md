@@ -9,12 +9,33 @@ confirmation, then restarts GnuPG's daemons. Uninstall reverses exactly that.
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] Install copies to `%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` without elevation.
-- [ ] Install runs `yktn-relay.exe` once (e.g. a harmless version check) and stops, leaving `gpg-agent.conf` untouched, if it is blocked or fails.
-- [ ] Install adds an `HKCU` Run entry for the Notifier and starts it.
-- [ ] Install shows the exact `scdaemon-program` line, asks, adds it only on yes, and runs `gpgconf --kill all`; running install twice does not add a second line.
-- [ ] Uninstall removes only that line (the rest of `gpg-agent.conf` byte-for-byte unchanged), runs `gpgconf --kill all`, stops the Notifier, removes the Run entry and the files.
+- [x] Install copies to `%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` without elevation.
+- [x] Install runs `yktn-relay.exe` once (e.g. a harmless version check) and stops, leaving `gpg-agent.conf` untouched, if it is blocked or fails.
+- [x] Install adds an `HKCU` Run entry for the Notifier and starts it.
+- [x] Install shows the exact `scdaemon-program` line, asks, adds it only on yes, and runs `gpgconf --kill all`; running install twice does not add a second line.
+- [x] Uninstall removes only that line (the rest of `gpg-agent.conf` byte-for-byte unchanged), runs `gpgconf --kill all`, stops the Notifier, removes the Run entry and the files.
 - [ ] After uninstall, `gpg --clearsign` and SSH from WSL work as before install.
-- [ ] README updated with real install, uninstall and rollback steps, replacing the "not ready to install" notice.
+- [x] README updated with real install, uninstall and rollback steps, replacing the "not ready to install" notice.
+- [x] Releases: GitHub Actions tests and builds on every push, and publishes a zip (both executables, scripts, README, LICENSE) with `SHA256SUMS.txt` on a `v*` tag; `install.ps1` uses executables next to it, or `-From`, and builds with Go only when there are none.
+
+## Comments
+
+2026-12-04: built; one acceptance step left for a human.
+
+- Added `yktn-relay.exe --yktn-version` (not an scdaemon option, so
+  gpg-agent never passes it) for the installer's "will Windows run it" check.
+- Sandbox test (temporary `GNUPGHOME`, install folder and Run key; the real
+  `gpg-agent.conf` and Run entry untouched), all passing:
+  - CRLF file with another `scdaemon-program` line and no final newline,
+    built from source: other line commented, ours added in CRLF style, Run
+    entry and Notifier right; a second install changes nothing; uninstall
+    restores the file byte for byte and removes everything;
+  - LF file from prebuilt programs (`-From`): LF line added, restored exactly;
+  - no file: created with our line; uninstall leaves it empty;
+  - a Relay Windows will not run: install stops, `gpg-agent.conf` untouched,
+    no Run entry, the running Notifier left alone.
+- Not yet done: the real install on this machine, then `gpg --clearsign` and
+  SSH from WSL after uninstall (the last criterion); and the first CI run and
+  tagged release on GitHub.
