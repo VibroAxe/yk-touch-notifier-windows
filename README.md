@@ -12,9 +12,9 @@ It covers everything that goes through the Windows gpg-agent:
 
 FIDO2 and PIV are out of scope.
 
-> **Status: design complete, not yet implemented.** A throwaway prototype has
-> proved the approach on GnuPG 2.5.18. The spec is ready and the Go
-> implementation has not started. Nothing here is ready to install.
+> **Status: early implementation.** The Go Relay passes GnuPG traffic through
+> (ticket 02). It does not yet recognise Touch Waits, and there is no Notifier
+> or installer yet. Nothing here is ready to install.
 
 ## How it works
 
@@ -78,17 +78,20 @@ install.
 | [.scratch/touch-notifier/issues/](.scratch/touch-notifier/issues/) | Tickets (local Markdown issue tracker) |
 | [docs/agents/](docs/agents/) | Configuration for the coding-agent skills used on this repo |
 
-## Prototype
+## Building
 
-`scdproxy.cs` is the throwaway C# relay used to prove the approach. It will be
-removed once the Go Relay replaces it. It logs command names and keywords
-(never arguments) to `%TEMP%\scd-proxy.log`.
-
-To build it with the compiler that ships with Windows:
+Requires Go (see `go.mod` for the version).
 
 ```powershell
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:scd-proxy.exe scdproxy.cs
+go test ./...
 ```
+```powershell
+go build -o bin\yktn-relay.exe ./cmd/yktn-relay
+```
+
+The throwaway C# prototype that proved the approach (`scdproxy.cs`) has been
+removed; it remains in the git history, and its findings are in
+[.scratch/touch-notifier/prototype-scd-proxy.md](.scratch/touch-notifier/prototype-scd-proxy.md).
 
 ## Licence
 

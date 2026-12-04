@@ -194,7 +194,7 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 ### Shape
 
 - Two Go programs, `yktn-relay.exe` and `yktn-notifier.exe` (ADR-0004), in one
-  Go module, `tnnt.co.uk/yk-touch-notifier-windows`. No third-party GUI
+  Go module, `github.com/vibroaxe/yk-touch-notifier-windows`. No third-party GUI
   toolkit: the Notifier calls Win32 directly through `golang.org/x/sys/windows`.
   Named pipes via Microsoft's `go-winio`.
 - Deep modules, each behind a small interface:
