@@ -1,0 +1,8 @@
+# Build output
+*.exe
+*.pdb
+bin/
+obj/
+
+# Local logs from the prototype proxy (never commit: may reveal usage patterns)
+*.log
