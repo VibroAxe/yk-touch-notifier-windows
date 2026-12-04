@@ -31,11 +31,11 @@ What is shown on screen during a Touch Wait.
 _Avoid_: popup, HUD, toast, notification
 
 **Prompt Highlight**:
-A pulsing glow round the Touch Prompt, added when a Touch Wait goes on for 5 s after the Touch Prompt appears.
+A pulsing glow round the Touch Prompt, added when the Touch Wait goes on for a set time after the Touch Prompt appears (5 s unless set otherwise).
 _Avoid_: border, halo
 
 **Screen Highlight**:
-A pulsing glow round the edges of the whole monitor, added 5 s after the Prompt Highlight.
+A pulsing glow round the edges of the whole monitor, added when the Touch Wait goes on for a set time after the Touch Prompt appears (10 s unless set otherwise).
 _Avoid_: screen flash, frame
 
 **Threshold**:

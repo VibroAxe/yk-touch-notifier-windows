@@ -9,9 +9,13 @@ import (
 	"math"
 	"time"
 	"unsafe"
+
+	"github.com/vibroaxe/yk-touch-notifier-windows/internal/settings"
 )
 
 type colour [3]float64
+
+func fromSetting(c settings.Colour) colour { return colour{float64(c.R), float64(c.G), float64(c.B)} }
 
 type glow struct {
 	hwnd       uintptr
@@ -22,10 +26,13 @@ type glow struct {
 	since      time.Time
 }
 
+// Colours come from settings at start (useSettings).
 var (
-	promptGlow = glow{edge: colour{185, 220, 255}, fade: colour{60, 130, 255}, period: 2} // pale blue to blue, slow
-	screenGlow = glow{edge: colour{255, 110, 0}, fade: colour{210, 25, 0}, period: 1}     // deep orange to red
+	promptGlow = glow{period: 2} // slow
+	screenGlow = glow{period: 1}
 )
+
+func (g *glow) colours(s settings.Glow) { g.edge, g.fade = fromSetting(s.Edge), fromSetting(s.Fade) }
 
 // show draws the glow over r. shade gives each pixel's opacity (0-1) and how
 // far it has faded from the edge colour (0-1).

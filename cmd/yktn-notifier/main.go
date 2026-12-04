@@ -1,10 +1,10 @@
 // yktn-notifier is the Notifier: it listens on the Event Channel and shows
-// the Touch Prompt while a Touch Wait lasts longer than the Threshold,
-// escalating to a Prompt Highlight and then a Screen Highlight the longer
-// the Touch Wait goes on.
+// the Touch Prompt while a Touch Wait lasts longer than the Threshold, adding
+// the Prompt Highlight and the Screen Highlight as the Touch Wait goes on.
 //
-// Close button and safety hide come in ticket 05, with settings for the
-// position and colours; tray and pause in ticket 06.
+// The position, colours and highlight delays come from settings, read at
+// start. Tray and pause
+// come in ticket 06.
 package main
 
 import (
@@ -31,6 +31,10 @@ const (
 	promptRadius = 10
 	promptAlpha  = 235
 
+	closeSize   = 24 // the close button, square, in the top-right corner
+	closeMargin = 8
+	badgeSize   = 30 // the per-kind badge on the fingerprint
+
 	promptGlowReach = 28
 	promptGlowRing  = 2
 	screenGlowReach = 60
@@ -50,10 +54,19 @@ var subtitle = map[session.Kind]string{
 	session.Decrypt:      "to decrypt",
 }
 
+// Glyphs from Segoe MDL2 Assets.
 const (
 	title       = "Touch your YubiKey"
-	fingerprint = rune(0xE928) // Segoe MDL2 Assets
+	fingerprint = rune(0xE928)
+	cross       = rune(0xE711)
 )
+
+// badge marks the kind of Card Operation on the fingerprint.
+var badge = map[session.Kind]rune{
+	session.Sign:         0xE70F, // pen
+	session.Authenticate: 0xE8D7, // key
+	session.Decrypt:      0xE785, // open padlock
+}
 
 func init() { runtime.LockOSThread() } // the windows and their message loop live on the main thread
 
@@ -77,6 +90,7 @@ func run() error {
 	}
 	defer l.Close()
 
+	useSettings(cfg)
 	procSetProcessDpiAwarenessContext.Call(dpiPerMonitorAwareV2)
 	hwnd, err := createWindows()
 	if err != nil {
@@ -90,7 +104,7 @@ func run() error {
 		default: // never let a Relay wait on us
 		}
 	})
-	go control(msgs, time.Duration(cfg.ThresholdMs)*time.Millisecond, hwnd)
+	go control(msgs, dismissals, timing(cfg), hwnd)
 
 	messageLoop()
 	return nil
@@ -98,8 +112,29 @@ func run() error {
 
 // control runs the Touch Prompt Controller and posts its Instructions to the
 // window.
-func control(msgs <-chan channel.Message, threshold time.Duration, hwnd uintptr) {
-	ctl := prompt.NewController(threshold)
+// timing turns the settings' milliseconds into the Controller's Timing.
+func timing(cfg settings.Settings) prompt.Timing {
+	after := func(ms int) time.Duration {
+		if ms < 0 {
+			return prompt.Never
+		}
+		return time.Duration(ms) * time.Millisecond
+	}
+	return prompt.Timing{
+		Threshold:            time.Duration(cfg.ThresholdMs) * time.Millisecond,
+		PromptHighlightAfter: after(cfg.PromptHighlightAfterMs),
+		ScreenHighlightAfter: after(cfg.ScreenHighlightAfterMs),
+	}
+}
+
+// wmShow's lParam bits.
+const (
+	litPrompt = 1 << iota
+	litScreen
+)
+
+func control(msgs <-chan channel.Message, dismiss <-chan struct{}, tm prompt.Timing, hwnd uintptr) {
+	ctl := prompt.NewController(tm)
 	for {
 		var tick <-chan time.Time
 		var timer *time.Timer
@@ -118,6 +153,8 @@ func control(msgs <-chan channel.Message, threshold time.Duration, hwnd uintptr)
 			}
 		case <-tick:
 			ins = ctl.Tick(time.Now())
+		case <-dismiss:
+			ins = ctl.Dismissed(time.Now())
 		}
 		if timer != nil {
 			timer.Stop()
@@ -130,25 +167,45 @@ func control(msgs <-chan channel.Message, threshold time.Duration, hwnd uintptr)
 			}
 			for i, k := range kinds {
 				if k == in.Kind {
-					procPostMessageW.Call(hwnd, wmShow, uintptr(i), uintptr(in.Highlight))
+					var lit uintptr
+					if in.PromptHighlight {
+						lit |= litPrompt
+					}
+					if in.ScreenHighlight {
+						lit |= litScreen
+					}
+					procPostMessageW.Call(hwnd, wmShow, uintptr(i), lit)
 				}
 			}
 		}
 	}
 }
 
+// dismissals carries close-button presses from the window to control.
+var dismissals = make(chan struct{}, 1)
+
 // Window state; touched only on the main thread.
 var (
 	promptHwnd uintptr
+	closeHwnd  uintptr
+	position   settings.Position
 	visible    bool
 	current    session.Kind
 	scale      = 1.0
 	box        rect // where the Touch Prompt is, in screen pixels
 	monitor    rect // the monitor it is on
 
-	navy  = rgb(0x1F, 0x2A, 0x44)
+	fill  uintptr // the Touch Prompt's colour
 	white = rgb(0xFF, 0xFF, 0xFF)
+	muted = rgb(0xC8, 0xCE, 0xDA) // the close cross
 )
+
+func useSettings(cfg settings.Settings) {
+	position = cfg.PromptPosition
+	fill = rgb(cfg.PromptColour.R, cfg.PromptColour.G, cfg.PromptColour.B)
+	promptGlow.colours(cfg.PromptHighlight)
+	screenGlow.colours(cfg.ScreenHighlight)
+}
 
 func createWindows() (uintptr, error) {
 	var instance windows.Handle
@@ -167,9 +224,9 @@ func createWindows() (uintptr, error) {
 		return 0, fmt.Errorf("RegisterClassEx: %w", err)
 	}
 
-	create := func(name string) (uintptr, error) {
+	create := func(name string, clickThrough uintptr) (uintptr, error) {
 		h, _, err := procCreateWindowExW.Call(
-			wsExTopmost|wsExTransparent|wsExToolWindow|wsExLayered|wsExNoActivate,
+			wsExTopmost|clickThrough|wsExToolWindow|wsExLayered|wsExNoActivate,
 			uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(utf16(name))),
 			wsPopup, 0, 0, promptWidth, promptHeight,
 			0, 0, uintptr(instance), 0)
@@ -179,23 +236,28 @@ func createWindows() (uintptr, error) {
 		return h, nil
 	}
 	var err error
-	if screenGlow.hwnd, err = create("YubiKey Touch Prompt screen highlight"); err != nil {
+	if screenGlow.hwnd, err = create("YubiKey Touch Prompt screen highlight", wsExTransparent); err != nil {
 		return 0, err
 	}
-	if promptGlow.hwnd, err = create("YubiKey Touch Prompt highlight"); err != nil {
+	if promptGlow.hwnd, err = create("YubiKey Touch Prompt highlight", wsExTransparent); err != nil {
 		return 0, err
 	}
-	if promptHwnd, err = create("YubiKey Touch Prompt"); err != nil {
+	if promptHwnd, err = create("YubiKey Touch Prompt", wsExTransparent); err != nil {
+		return 0, err
+	}
+	if closeHwnd, err = create("YubiKey Touch Prompt close", 0); err != nil { // the only part that takes clicks
 		return 0, err
 	}
 	procSetLayeredWindowAttributes.Call(promptHwnd, 0, promptAlpha, lwaAlpha)
+	procSetLayeredWindowAttributes.Call(closeHwnd, 0, promptAlpha, lwaAlpha)
 	return promptHwnd, nil
 }
 
 func scaled(n int) int32 { return int32(math.Round(float64(n) * scale)) }
 
-// place puts the Touch Prompt in the middle of the foreground window (or of
-// its monitor, if there is no suitable window), at that monitor's scaling.
+// place puts the Touch Prompt in the middle (or upper third) of the
+// foreground window, or of its monitor if there is no suitable window, at that
+// monitor's scaling.
 func place() {
 	fg, _, _ := procGetForegroundWindow.Call()
 	shell, _, _ := procGetShellWindow.Call()
@@ -232,17 +294,26 @@ func place() {
 		}
 	}
 	x := clamp(area.left+(area.width()-w)/2, mi.work.left, mi.work.right-w)
-	y := clamp(area.top+(area.height()-h)/2, mi.work.top, mi.work.bottom-h)
+	down := (area.height() - h) / 2
+	if position == settings.PositionUpperThird {
+		down = (area.height() - h) / 3
+	}
+	y := clamp(area.top+down, mi.work.top, mi.work.bottom-h)
 	box = rect{x, y, x + w, y + h}
 
 	rgn, _, _ := procCreateRoundRectRgn.Call(0, 0, uintptr(w+1), uintptr(h+1), uintptr(2*scaled(promptRadius)), uintptr(2*scaled(promptRadius)))
 	procSetWindowRgn.Call(promptHwnd, rgn, 1) // the window owns rgn from here
 	procSetWindowPos.Call(promptHwnd, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpNoActivate|swpShowWindow)
+
+	cs := scaled(closeSize)
+	cx, cy := box.right-scaled(closeMargin)-cs, box.top+scaled(closeMargin)
+	procSetWindowPos.Call(closeHwnd, hwndTopmost, uintptr(cx), uintptr(cy), uintptr(cs), uintptr(cs), swpNoActivate|swpShowWindow)
+	procInvalidateRect.Call(closeHwnd, 0, 1)
 }
 
 func clamp(v, lo, hi int32) int32 { return max(lo, min(v, hi)) }
 
-func show(kind session.Kind, highlight prompt.Highlight) {
+func show(kind session.Kind, lit uintptr) {
 	current = kind
 	if !visible {
 		place()
@@ -250,17 +321,17 @@ func show(kind session.Kind, highlight prompt.Highlight) {
 	}
 	procInvalidateRect.Call(promptHwnd, 0, 1)
 
-	if highlight >= prompt.ScreenHighlight && !screenGlow.on {
+	if lit&litScreen != 0 && !screenGlow.on {
 		showScreenGlow(monitor, scaled(screenGlowReach), scaled(screenGlowRing))
 	}
-	if highlight >= prompt.PromptHighlight && !promptGlow.on {
+	if lit&litPrompt != 0 && !promptGlow.on {
 		showPromptGlow(box, scaled(promptRadius), scaled(promptGlowReach), scaled(promptGlowRing))
 	}
-	if highlight > prompt.NoHighlight {
+	if lit != 0 {
 		procSetTimer.Call(promptHwnd, timerPulse, pulseMillis, 0)
 	}
-	// stacking, bottom to top: Screen Highlight, Prompt Highlight, Touch Prompt
-	for _, h := range []uintptr{promptGlow.hwnd, promptHwnd} {
+	// stacking, bottom to top: Screen Highlight, Prompt Highlight, Touch Prompt, close button
+	for _, h := range []uintptr{promptGlow.hwnd, promptHwnd, closeHwnd} {
 		procSetWindowPos.Call(h, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 	}
 }
@@ -268,6 +339,7 @@ func show(kind session.Kind, highlight prompt.Highlight) {
 func hide() {
 	procKillTimer.Call(promptHwnd, timerPulse)
 	procShowWindow.Call(promptHwnd, swHide)
+	procShowWindow.Call(closeHwnd, swHide)
 	promptGlow.hide()
 	screenGlow.hide()
 	visible = false
@@ -277,11 +349,21 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
 	case wmShow:
 		if int(wParam) < len(kinds) {
-			show(kinds[wParam], prompt.Highlight(lParam))
+			show(kinds[wParam], lParam)
 		}
 		return 0
 	case wmHide:
 		hide()
+		return 0
+	case wmMouseActivate:
+		return maNoActivate // a click on the close button never takes focus
+	case wmLButtonUp:
+		if hwnd == closeHwnd {
+			select {
+			case dismissals <- struct{}{}:
+			default: // one is already on its way
+			}
+		}
 		return 0
 	case wmTimer:
 		promptGlow.pulse()
@@ -290,8 +372,11 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	case wmPaint:
 		var ps paintStruct
 		hdc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
-		if hwnd == promptHwnd {
+		switch hwnd {
+		case promptHwnd:
 			paintPrompt(hdc)
+		case closeHwnd:
+			paintClose(hdc)
 		}
 		procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
 		return 0
@@ -306,7 +391,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 func paintPrompt(hdc uintptr) {
 	var rc rect
 	procGetClientRect.Call(promptHwnd, uintptr(unsafe.Pointer(&rc)))
-	brush, _, _ := procCreateSolidBrush.Call(navy)
+	brush, _, _ := procCreateSolidBrush.Call(fill)
 	procFillRect.Call(hdc, uintptr(unsafe.Pointer(&rc)), brush)
 	procDeleteObject.Call(brush)
 	procSetTextColor.Call(hdc, white)
@@ -315,8 +400,35 @@ func paintPrompt(hdc uintptr) {
 	icon := rc.height()
 	mid := (rc.top + rc.bottom) / 2
 	drawText(hdc, string(fingerprint), rect{rc.left, rc.top, rc.left + icon, rc.bottom}, "Segoe MDL2 Assets", 56, 400, dtCenter|dtVCenter)
+
+	// the kind badge: a white disc on the fingerprint's lower right, holding
+	// the kind's glyph in the Touch Prompt's colour
+	b := scaled(badgeSize)
+	bx, by := rc.left+icon/2+scaled(10), mid+scaled(8)
+	disc, _, _ := procCreateSolidBrush.Call(white)
+	oldBrush, _, _ := procSelectObject.Call(hdc, disc)
+	pen, _, _ := procGetStockObject.Call(nullPen)
+	oldPen, _, _ := procSelectObject.Call(hdc, pen)
+	procEllipse.Call(hdc, uintptr(bx), uintptr(by), uintptr(bx+b), uintptr(by+b))
+	procSelectObject.Call(hdc, oldPen)
+	procSelectObject.Call(hdc, oldBrush)
+	procDeleteObject.Call(disc)
+	procSetTextColor.Call(hdc, fill)
+	drawText(hdc, string(badge[current]), rect{bx, by, bx + b, by + b}, "Segoe MDL2 Assets", 16, 400, dtCenter|dtVCenter)
+	procSetTextColor.Call(hdc, white)
 	drawText(hdc, title, rect{rc.left + icon, rc.top, rc.right, mid + scaled(4)}, "Segoe UI Semibold", 32, 600, dtLeft|dtBottom)
 	drawText(hdc, subtitle[current], rect{rc.left + icon, mid + scaled(6), rc.right, rc.bottom}, "Segoe UI", 22, 400, dtLeft)
+}
+
+func paintClose(hdc uintptr) {
+	var rc rect
+	procGetClientRect.Call(closeHwnd, uintptr(unsafe.Pointer(&rc)))
+	brush, _, _ := procCreateSolidBrush.Call(fill)
+	procFillRect.Call(hdc, uintptr(unsafe.Pointer(&rc)), brush)
+	procDeleteObject.Call(brush)
+	procSetTextColor.Call(hdc, muted)
+	procSetBkMode.Call(hdc, transparent)
+	drawText(hdc, string(cross), rc, "Segoe MDL2 Assets", 12, 400, dtCenter|dtVCenter)
 }
 
 func drawText(hdc uintptr, s string, r rect, face string, px, weight int, flags uintptr) {

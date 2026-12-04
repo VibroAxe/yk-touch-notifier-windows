@@ -15,9 +15,9 @@ FIDO2 and PIV are out of scope.
 > **Status: early implementation.** The Relay passes GnuPG traffic through and
 > recognises Touch Waits; the Notifier shows the Touch Prompt in the middle of
 > the window you are working in, adding a glow round it after 5 s and round
-> the whole monitor after 10 s (tickets 02 to 04). There are no settings for
-> the prompt, no tray icon and no installer yet, so nothing here is ready to
-> install.
+> the whole monitor after 10 s, with a close button and settings for its
+> position and colours (tickets 02 to 05). There is no tray icon and no
+> installer yet, so nothing here is ready to install.
 
 ## How it works
 

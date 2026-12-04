@@ -205,6 +205,9 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 61. As a YubiKey user, I want to set the colours of the Touch Prompt, the
     Prompt Highlight and the Screen Highlight, so that they suit my screens and
     eyes.
+62. As a YubiKey user, I want to set when each highlight comes on, or have it
+    on from the start, or turn it off, so that the escalation suits how easily
+    I miss the prompt.
 
 ## Implementation Decisions
 
@@ -307,11 +310,15 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 - On `started`: if not paused, schedule show after the Threshold
   (default 250 ms).
 - On `ended`: cancel any scheduled show; hide, with any highlight.
-- Escalation while shown: Prompt Highlight 5 s after showing, Screen
-  Highlight 5 s after that. A new kind while shown keeps the highlight
+- Escalation while shown: Prompt Highlight `promptHighlightAfterMs` after
+  showing (default 5 s), Screen Highlight `screenHighlightAfterMs` after
+  showing (default 10 s); each independent, 0 meaning at once and -1 never;
+  highlights due together arrive together. A new kind while shown keeps the highlight
   reached; the next Touch Wait starts unhighlighted.
-- Safety limit: hide 60 s after showing.
-- Close button: hide for the current Card Operation only.
+- Safety limit: hide 60 s after showing, highlights included.
+- Close button: hide for the rest of the current Touch Wait (the Card
+  Operation's touch); the next Touch Wait shows again.
+- After either, nothing shows until `ended`, even if a new kind arrives.
 - "Show test prompt": show for 3 s regardless of pause.
 
 ### Prompt Window and Tray
@@ -323,8 +330,10 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   there is no suitable foreground window. 560 × 120 logical pixels, rounded
   corners, navy, slightly translucent; per-monitor DPI aware.
 - Text: a fingerprint icon, "Touch your YubiKey" and below it "to sign", "to
-  authenticate (SSH)" or "to decrypt"; Sign, Authenticate and Decrypt also get
-  their own icon or colour (ticket 05).
+  authenticate (SSH)" or "to decrypt"; a white badge on the fingerprint's lower
+  right holds a pen (Sign), key (Authenticate) or open padlock (Decrypt).
+- Close button: a small cross in the top-right corner; a separate,
+  clickable, no-activate window above the click-through Touch Prompt.
 - Prompt Highlight: a soft glow round the Touch Prompt, pale blue fading to
   blue, pulsing once every 2 s. Screen Highlight: a soft glow lining the edges
   of the monitor, deep orange fading to red, pulsing once a second. Both are
@@ -340,10 +349,14 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   `"multi-server"`, default `"server"`), `relayLog` (false), and for the
   Touch Prompt (ticket 05): `promptPosition` (`"centre"` | `"upperThird"`,
   default `"centre"`), `promptColour` (`"#1F2A44"`),
-  `promptHighlightColour` (`"#3C82FF"`), `screenHighlightColour`
-  (`"#FF6E00"`). Colours are `#RRGGBB`. Today's glows fade between two
-  fixed colours (#B9DCFF to #3C82FF, and #FF6E00 to #D21900); how one
-  setting drives each fade is settled in ticket 05.
+  `promptHighlightColour` (`["#B9DCFF", "#3C82FF"]`),
+  `screenHighlightColour` (`["#FF6E00", "#D21900"]`). Colours are `#RRGGBB`,
+  either case. A highlight colour is one colour (a single-colour glow) or a
+  pair `[edge, fade]` (the glow fades from the first, next to what it
+  surrounds, to the second). `promptHighlightAfterMs` (5000) and
+  `screenHighlightAfterMs` (10000): when each highlight comes on, in ms after
+  the Touch Prompt shows; 0 at once, -1 never; anything below -1 or not a
+  whole number falls back. Read by the Notifier when it starts.
 - Missing file, missing keys or invalid values fall back to defaults; the Relay
   never fails because of settings.
 - Changing `scdaemonMode` or `relayLog` takes effect the next time gpg-agent
@@ -391,7 +404,8 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   and keywords only and are safe to commit.
 - **Seam 2: Touch Prompt Controller.** Go tests with a fake clock: show after
   the Threshold; no show when `ended` arrives first; hide on `ended`;
-  Prompt Highlight at 5 s and Screen Highlight at 10 s; 60 s safety hide; pause; close button for this operation only; test prompt.
+  Prompt Highlight and Screen Highlight at their delays, at once (0) or never
+  (-1), in either order; 60 s safety hide; pause; close button for this operation only; test prompt.
 - Small unit tests outside the seams: Event Channel message round-trip;
   argument rewriting per `scdaemonMode`; scdaemon path resolution with
   registry value present, absent and pointing nowhere; settings defaults on

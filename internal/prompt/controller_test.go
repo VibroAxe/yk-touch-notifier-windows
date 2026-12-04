@@ -18,30 +18,43 @@ var (
 	showAuth = prompt.Instruction{Show: true, Kind: session.Authenticate}
 	hide     = prompt.Instruction{Show: false}
 
-	signPromptHighlight = prompt.Instruction{Show: true, Kind: session.Sign, Highlight: prompt.PromptHighlight}
-	signScreenHighlight = prompt.Instruction{Show: true, Kind: session.Sign, Highlight: prompt.ScreenHighlight}
-	authPromptHighlight = prompt.Instruction{Show: true, Kind: session.Authenticate, Highlight: prompt.PromptHighlight}
+	signPromptHighlight = prompt.Instruction{Show: true, Kind: session.Sign, PromptHighlight: true}
+	signScreenHighlight = prompt.Instruction{Show: true, Kind: session.Sign, PromptHighlight: true, ScreenHighlight: true}
+	signScreenOnly      = prompt.Instruction{Show: true, Kind: session.Sign, ScreenHighlight: true}
+	authPromptHighlight = prompt.Instruction{Show: true, Kind: session.Authenticate, PromptHighlight: true}
 )
 
-// script drives a Controller (Threshold 250 ms) through calls and collects
-// every Instruction it gives, with the time it gave it.
+// standard is the default timing: Threshold 250 ms, Prompt Highlight 5 s and
+// Screen Highlight 10 s after showing.
+var standard = prompt.Timing{Threshold: 250 * time.Millisecond, PromptHighlightAfter: 5 * time.Second, ScreenHighlightAfter: 10 * time.Second}
+
+func timing(promptAfter, screenAfter time.Duration) *prompt.Timing {
+	t := standard
+	t.PromptHighlightAfter, t.ScreenHighlightAfter = promptAfter, screenAfter
+	return &t
+}
+
+// run drives a Controller through calls and collects every Instruction it
+// gives, with the time it gave it.
 type call struct {
-	at      time.Time
-	started *session.Kind // nil: tick or ended
-	ended   bool
+	at        time.Time
+	started   *session.Kind // nil: tick, ended or dismissed
+	ended     bool
+	dismissed bool
 }
 
 func started(at time.Time, k session.Kind) call { return call{at: at, started: &k} }
 func ended(at time.Time) call                   { return call{at: at, ended: true} }
 func tick(at time.Time) call                    { return call{at: at} }
+func dismissed(at time.Time) call               { return call{at: at, dismissed: true} }
 
 type given struct {
 	at time.Time
 	in prompt.Instruction
 }
 
-func run(calls ...call) []given {
-	c := prompt.NewController(250 * time.Millisecond)
+func run(tm prompt.Timing, calls ...call) []given {
+	c := prompt.NewController(tm)
 	var out []given
 	for _, cl := range calls {
 		var ins []prompt.Instruction
@@ -50,6 +63,8 @@ func run(calls ...call) []given {
 			ins = c.Started(*cl.started, cl.at)
 		case cl.ended:
 			ins = c.Ended(cl.at)
+		case cl.dismissed:
+			ins = c.Dismissed(cl.at)
 		default:
 			ins = c.Tick(cl.at)
 		}
@@ -62,9 +77,10 @@ func run(calls ...call) []given {
 
 func TestTouchPromptController(t *testing.T) {
 	cases := []struct {
-		name  string
-		calls []call
-		want  []given
+		name   string
+		timing *prompt.Timing // nil: standard
+		calls  []call
+		want   []given
 	}{
 		{
 			name:  "shows once the Threshold has passed",
@@ -138,6 +154,59 @@ func TestTouchPromptController(t *testing.T) {
 			want: []given{{ms(250), showAuth}, {ms(5250), authPromptHighlight}, {ms(6000), signPromptHighlight}, {ms(10250), signScreenHighlight}},
 		},
 		{
+			name: "the close button hides the prompt for the rest of this Touch Wait only",
+			calls: []call{
+				started(ms(0), session.Sign), tick(ms(250)), dismissed(ms(2000)),
+				tick(ms(5250)), tick(ms(10250)), started(ms(11000), session.Sign), ended(ms(12000)),
+				started(ms(13000), session.Authenticate), tick(ms(13250)),
+			},
+			want: []given{{ms(250), showSign}, {ms(2000), hide}, {ms(13250), showAuth}},
+		},
+		{
+			name:  "the close button with nothing shown does nothing",
+			calls: []call{dismissed(ms(0)), started(ms(100), session.Sign), dismissed(ms(200)), tick(ms(350))},
+			want:  []given{{ms(350), showSign}},
+		},
+		{
+			name: "hides itself 60 s after showing if the Touch Wait never ends",
+			calls: []call{
+				started(ms(0), session.Sign), tick(ms(250)), tick(ms(5250)), tick(ms(10250)),
+				tick(ms(60249)), tick(ms(60250)), tick(ms(90000)), ended(ms(120000)),
+				started(ms(121000), session.Sign), tick(ms(121250)),
+			},
+			want: []given{{ms(250), showSign}, {ms(5250), signPromptHighlight}, {ms(10250), signScreenHighlight}, {ms(60250), hide}, {ms(121250), showSign}},
+		},
+		{
+			name:   "a highlight set to 0 is on from the moment the prompt shows",
+			timing: timing(0, 10*time.Second),
+			calls:  []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(5250)), tick(ms(10250))},
+			want:   []given{{ms(250), signPromptHighlight}, {ms(10250), signScreenHighlight}},
+		},
+		{
+			name:   "a highlight set to Never never comes",
+			timing: timing(prompt.Never, 10*time.Second),
+			calls:  []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(5250)), tick(ms(10250)), ended(ms(12000))},
+			want:   []given{{ms(250), showSign}, {ms(10250), signScreenOnly}, {ms(12000), hide}},
+		},
+		{
+			name:   "both highlights off: the prompt alone until the safety limit",
+			timing: timing(prompt.Never, prompt.Never),
+			calls:  []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(5250)), tick(ms(10250)), tick(ms(60250))},
+			want:   []given{{ms(250), showSign}, {ms(60250), hide}},
+		},
+		{
+			name:   "the Screen Highlight may come first",
+			timing: timing(8*time.Second, 3*time.Second),
+			calls:  []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(3250)), tick(ms(8250))},
+			want:   []given{{ms(250), showSign}, {ms(3250), signScreenOnly}, {ms(8250), signScreenHighlight}},
+		},
+		{
+			name:   "highlights due together come in one Instruction",
+			timing: timing(4*time.Second, 4*time.Second),
+			calls:  []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(4250))},
+			want:   []given{{ms(250), showSign}, {ms(4250), signScreenHighlight}},
+		},
+		{
 			name:  "ended with nothing shown or pending gives nothing",
 			calls: []call{ended(ms(0)), tick(ms(500))},
 			want:  nil,
@@ -145,7 +214,11 @@ func TestTouchPromptController(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := run(c.calls...); !slices.Equal(got, c.want) {
+			tm := standard
+			if c.timing != nil {
+				tm = *c.timing
+			}
+			if got := run(tm, c.calls...); !slices.Equal(got, c.want) {
 				t.Fatalf("got  %+v\nwant %+v", got, c.want)
 			}
 		})
@@ -153,7 +226,7 @@ func TestTouchPromptController(t *testing.T) {
 }
 
 func TestNextDeadlineSaysWhenToTick(t *testing.T) {
-	c := prompt.NewController(250 * time.Millisecond)
+	c := prompt.NewController(standard)
 	if _, ok := c.NextDeadline(); ok {
 		t.Fatal("idle controller should need no tick")
 	}
@@ -170,7 +243,11 @@ func TestNextDeadlineSaysWhenToTick(t *testing.T) {
 		t.Fatalf("prompt highlighted: got %v, %v; want the screen highlight at %v", d, ok, ms(11250))
 	}
 	c.Tick(ms(11250))
+	if d, ok := c.NextDeadline(); !ok || !d.Equal(ms(61250)) {
+		t.Fatalf("fully highlighted: got %v, %v; want the safety hide at %v", d, ok, ms(61250))
+	}
+	c.Tick(ms(61250))
 	if _, ok := c.NextDeadline(); ok {
-		t.Fatal("fully highlighted: no tick is needed until something changes")
+		t.Fatal("hidden by the safety limit: no tick is needed until something changes")
 	}
 }

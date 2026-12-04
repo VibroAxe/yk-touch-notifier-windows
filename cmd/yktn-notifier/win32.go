@@ -53,6 +53,8 @@ var (
 	procCreateCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
 	procDeleteDC           = gdi32.NewProc("DeleteDC")
 	procCreateDIBSection   = gdi32.NewProc("CreateDIBSection")
+	procEllipse            = gdi32.NewProc("Ellipse")
+	procGetStockObject     = gdi32.NewProc("GetStockObject")
 	procDwmGetWindowAttrib = dwmapi.NewProc("DwmGetWindowAttribute")
 	procGetDpiForMonitor   = shcore.NewProc("GetDpiForMonitor")
 )
@@ -77,9 +79,14 @@ const (
 	wmDestroy = 0x0002
 	wmPaint   = 0x000F
 	wmTimer   = 0x0113
-	wmApp     = 0x8000
-	wmShow    = wmApp + 1 // wParam: index into kinds; lParam: prompt.Highlight
-	wmHide    = wmApp + 2
+
+	wmMouseActivate = 0x0021
+	wmLButtonUp     = 0x0202
+	maNoActivate    = 3
+	nullPen         = 8
+	wmApp           = 0x8000
+	wmShow          = wmApp + 1 // wParam: index into kinds; lParam: prompt.Highlight
+	wmHide          = wmApp + 2
 
 	lwaAlpha    = 0x2
 	ulwAlpha    = 0x2
@@ -99,6 +106,7 @@ const (
 	dtNoPrefix   = 0x800
 
 	idcArrow = 32512
+	idcHand  = 32649
 )
 
 var (
