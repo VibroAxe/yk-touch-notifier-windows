@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"github.com/vibroaxe/yk-touch-notifier-windows/internal/channel"
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/launch"
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/relaylog"
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/session"
@@ -63,7 +64,7 @@ func run() int {
 		log = relaylog.Open(logDir())
 		log.Comment("relay started %s; scdaemon %s %s", time.Now().Format(time.RFC3339), scdaemon, strings.Join(cmd.Args[1:], " "))
 	}
-	obs := newObserver(log)
+	obs := newObserver(log, notifierSender())
 
 	// gpg-agent -> scdaemon. When gpg-agent closes our stdin, close
 	// scdaemon's so it sees end of input and shuts down.
@@ -115,8 +116,8 @@ type record struct {
 }
 
 // observer feeds the Session and queues what it saw, in the order it saw
-// it, for a separate goroutine to log. The pumps never wait on I/O: if the
-// queue is full, the record is dropped.
+// it, for a separate goroutine to log and send to the Notifier. The pumps
+// never wait on I/O: if the queue is full, the record is dropped.
 type observer struct {
 	mu     sync.Mutex
 	sess   *session.Session
@@ -125,12 +126,23 @@ type observer struct {
 	closed bool
 }
 
-func newObserver(log *relaylog.Log) *observer {
+func newObserver(log *relaylog.Log, notifier *channel.Sender) *observer {
 	o := &observer{sess: session.New(), out: make(chan record, 1024), done: make(chan struct{})}
 	go func() {
+		touchWait := false
 		for r := range o.out {
 			log.Record(r.lines, r.events)
+			for _, e := range r.events {
+				touchWait = e.Type == session.TouchWaitStarted
+				notifier.Send(channel.Message{Started: touchWait, Kind: e.Kind})
+			}
 		}
+		// If scdaemon or gpg-agent went away mid Touch Wait, say it ended so
+		// no Touch Prompt is left behind.
+		if touchWait {
+			notifier.Send(channel.Message{Started: false})
+		}
+		notifier.Close()
 		close(o.done)
 	}()
 	return o
@@ -156,6 +168,16 @@ func (o *observer) close() {
 	close(o.out)
 	o.mu.Unlock()
 	<-o.done
+}
+
+// notifierSender returns the Event Channel sender for this user, or a sender
+// to a pipe nobody can own if the user's SID cannot be read.
+func notifierSender() *channel.Sender {
+	sid, err := channel.CurrentUserSID()
+	if err != nil {
+		return channel.NewSender(`\\.\pipe\yk-touch-notifier-windows-unavailable`)
+	}
+	return channel.NewSender(channel.PipeName(sid))
 }
 
 func logDir() string {
