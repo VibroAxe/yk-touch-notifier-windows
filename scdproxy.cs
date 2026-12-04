@@ -53,7 +53,12 @@ static class ScdProxy
     {
         byte[] buf = new byte[8192];
         StringBuilder verb = new StringBuilder();
-        bool inVerb = true;
+        // 0 = reading verb, 1 = reading keyword, 2 = skipping rest of line.
+        // The keyword (second word) is captured only for INQUIRE and S lines
+        // coming FROM scdaemon. Agent lines never get past the verb, and
+        // nothing after the keyword is ever read: S PINCACHE_PUT carries the
+        // PIN in its arguments.
+        int phase = 0;
         try
         {
             int n;
@@ -67,14 +72,26 @@ static class ScdProxy
                     byte b = buf[i];
                     if (b == (byte)'\n')
                     {
-                        if (verb.Length > 0) Emit(verb.ToString(), fromAgent);
+                        if (verb.Length > 0) Emit(verb.ToString().TrimEnd(), fromAgent);
                         verb.Length = 0;
-                        inVerb = true;
+                        phase = 0;
                     }
-                    else if (inVerb)
+                    else if (phase == 2)
                     {
-                        if (b == (byte)' ' || b == (byte)'\r') inVerb = false;
-                        else if (verb.Length < 16) verb.Append((char)b);
+                    }
+                    else if (b == (byte)' ' || b == (byte)'\r')
+                    {
+                        string v = verb.ToString();
+                        if (phase == 0 && !fromAgent && (v == "S" || v == "INQUIRE"))
+                        {
+                            verb.Append(' ');
+                            phase = 1;
+                        }
+                        else phase = 2;
+                    }
+                    else if (verb.Length < 40)
+                    {
+                        verb.Append((char)b);
                     }
                 }
             }

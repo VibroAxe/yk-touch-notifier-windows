@@ -57,6 +57,36 @@ under 60 ms. These must never trigger the popup.
 - Timestamp each line as it is read, before forwarding. The prototype logs
   after forwarding on two threads, so log order is occasionally inverted.
 
+## Follow-up: telling PIN entry apart from the touch wait
+
+The proxy was changed to log the second word (keyword) of `INQUIRE` and `S`
+lines from scdaemon only; never arguments, never agent lines. Four signatures
+were run after a fresh `gpgconf --kill all`:
+
+| Test | After `PKSIGN` | Then | Result | Touch wait |
+|---|---|---|---|---|
+| Wrong PIN | `INQUIRE NEEDPIN` (pinentry, 11 s) | `D`, `END` | `ERR` +6 ms | none |
+| Cancel | `INQUIRE NEEDPIN` (pinentry, 4 s) | agent `CAN` | `ERR` +1 ms | none |
+| Correct PIN | `INQUIRE NEEDPIN` (pinentry, 8 s) | `D`, `END`, `S PINCACHE_PUT` +57 ms | `D`, `OK` | 3.98 s |
+| PIN cached | `INQUIRE PINCACHE_GET` (no pinentry, answered in 2 ms) | `D`, `END`, `S PINCACHE_PUT` +9 ms | `D`, `OK` | 3.17 s |
+
+Findings:
+
+- `INQUIRE NEEDPIN` means pinentry is on screen. `INQUIRE PINCACHE_GET` is an
+  invisible cache lookup the agent answers in milliseconds.
+- `S PINCACHE_PUT` arrives only once the card has accepted the PIN, and the
+  touch wait starts from there. Wrong PIN and cancel never emit it.
+- `S PINCACHE_PUT` carries PIN material in its arguments. Only the keyword
+  may ever be read or logged.
+- Cancel shows up as `CAN` from the agent followed by `ERR`.
+
+State machine rule: arm on `PKSIGN`/`PKAUTH`/`PKDECRYPT`; while an
+`INQUIRE NEEDPIN` is outstanding, no timer and no popup; restart the timer at
+the agent's `END` (or `CAN`, which leads to `ERR`); `S PINCACHE_PUT` confirms
+the card is waiting for a touch; `OK`/`ERR` returns to idle. Not yet seen: an
+operation where scdaemon asks for no PIN at all (card PIN still verified);
+the timer must then run straight from the command.
+
 ## Not yet proven / open risks
 
 - **Socket bypass:** in `--multi-server` mode scdaemon also listens on a
