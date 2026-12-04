@@ -5,10 +5,26 @@ package main
 import "golang.org/x/sys/windows"
 
 var (
-	user32 = windows.NewLazySystemDLL("user32.dll")
-	gdi32  = windows.NewLazySystemDLL("gdi32.dll")
-	dwmapi = windows.NewLazySystemDLL("dwmapi.dll")
-	shcore = windows.NewLazySystemDLL("shcore.dll")
+	user32  = windows.NewLazySystemDLL("user32.dll")
+	gdi32   = windows.NewLazySystemDLL("gdi32.dll")
+	dwmapi  = windows.NewLazySystemDLL("dwmapi.dll")
+	shcore  = windows.NewLazySystemDLL("shcore.dll")
+	shell32 = windows.NewLazySystemDLL("shell32.dll")
+
+	procCreatePopupMenu        = user32.NewProc("CreatePopupMenu")
+	procAppendMenuW            = user32.NewProc("AppendMenuW")
+	procTrackPopupMenu         = user32.NewProc("TrackPopupMenu")
+	procDestroyMenu            = user32.NewProc("DestroyMenu")
+	procSetForegroundWindow    = user32.NewProc("SetForegroundWindow")
+	procGetCursorPos           = user32.NewProc("GetCursorPos")
+	procRegisterWindowMessageW = user32.NewProc("RegisterWindowMessageW")
+	procCreateIconIndirect     = user32.NewProc("CreateIconIndirect")
+	procGetSystemMetrics       = user32.NewProc("GetSystemMetrics")
+	procMessageBoxW            = user32.NewProc("MessageBoxW")
+	procCreateBitmap           = gdi32.NewProc("CreateBitmap")
+	procShellNotifyIconW       = shell32.NewProc("Shell_NotifyIconW")
+	procShellExecuteW          = shell32.NewProc("ShellExecuteW")
+	procAssocQueryStringW      = windows.NewLazySystemDLL("shlwapi.dll").NewProc("AssocQueryStringW")
 
 	procRegisterClassExW              = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW               = user32.NewProc("CreateWindowExW")
@@ -107,7 +123,60 @@ const (
 
 	idcArrow = 32512
 	idcHand  = 32649
+
+	// the Tray
+	wmNull      = 0x0000
+	wmRButtonUp = 0x0205
+	wmTray      = wmApp + 3 // the tray icon's callback message
+
+	nimAdd     = 0
+	nimModify  = 1
+	nimDelete  = 2
+	nifMessage = 0x1
+	nifIcon    = 0x2
+	nifTip     = 0x4
+
+	mfString    = 0x0
+	mfGrayed    = 0x1
+	mfSeparator = 0x800
+
+	tpmRightButton = 0x0002
+	tpmNoNotify    = 0x0080
+	tpmReturnCmd   = 0x0100
+
+	smCxSmIcon         = 49
+	antialiasedQuality = 4
+	swShowNormal       = 1
+	mbOK               = 0x0
+	mbIconWarning      = 0x30
+
+	assocfInitIgnoreUnknown = 0x400 // no "Pick an application" stand-in
+	assocstrExecutable      = 2
 )
+
+type notifyIconData struct {
+	size        uint32
+	hwnd        uintptr
+	id          uint32
+	flags       uint32
+	callback    uint32
+	icon        uintptr
+	tip         [128]uint16
+	state       uint32
+	stateMask   uint32
+	info        [256]uint16
+	version     uint32
+	infoTitle   [64]uint16
+	infoFlags   uint32
+	guid        windows.GUID
+	balloonIcon uintptr
+}
+
+type iconInfo struct {
+	isIcon       int32
+	xHot, yHot   uint32
+	mask, colour uintptr
+}
 
 var (
 	hwndTopmost = ^uintptr(0) // (HWND)-1

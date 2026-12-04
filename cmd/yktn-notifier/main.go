@@ -2,9 +2,9 @@
 // the Touch Prompt while a Touch Wait lasts longer than the Threshold, adding
 // the Prompt Highlight and the Screen Highlight as the Touch Wait goes on.
 //
-// The position, colours and highlight delays come from settings, read at
-// start. Tray and pause
-// come in ticket 06.
+// The Threshold, position, colours and highlight delays come from settings,
+// read at start. A tray icon pauses and resumes Touch Prompts, shows a test
+// prompt, opens the settings file and log folder, and quits.
 package main
 
 import (
@@ -96,6 +96,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := createTray(); err != nil {
+		return err
+	}
+	defer removeTray()
 
 	msgs := make(chan channel.Message, 64)
 	go channel.Serve(l, func(m channel.Message) {
@@ -104,14 +108,12 @@ func run() error {
 		default: // never let a Relay wait on us
 		}
 	})
-	go control(msgs, dismissals, timing(cfg), hwnd)
+	go control(msgs, dismissals, requests, timing(cfg), hwnd)
 
 	messageLoop()
 	return nil
 }
 
-// control runs the Touch Prompt Controller and posts its Instructions to the
-// window.
 // timing turns the settings' milliseconds into the Controller's Timing.
 func timing(cfg settings.Settings) prompt.Timing {
 	after := func(ms int) time.Duration {
@@ -133,7 +135,9 @@ const (
 	litScreen
 )
 
-func control(msgs <-chan channel.Message, dismiss <-chan struct{}, tm prompt.Timing, hwnd uintptr) {
+// control runs the Touch Prompt Controller and posts its Instructions to the
+// window.
+func control(msgs <-chan channel.Message, dismiss <-chan struct{}, reqs <-chan request, tm prompt.Timing, hwnd uintptr) {
 	ctl := prompt.NewController(tm)
 	for {
 		var tick <-chan time.Time
@@ -155,6 +159,15 @@ func control(msgs <-chan channel.Message, dismiss <-chan struct{}, tm prompt.Tim
 			ins = ctl.Tick(time.Now())
 		case <-dismiss:
 			ins = ctl.Dismissed(time.Now())
+		case r := <-reqs:
+			switch r {
+			case requestPause:
+				ins = ctl.Paused(time.Now())
+			case requestResume:
+				ins = ctl.Resumed(time.Now())
+			case requestTest:
+				ins = ctl.TestPrompt(time.Now())
+			}
 		}
 		if timer != nil {
 			timer.Stop()

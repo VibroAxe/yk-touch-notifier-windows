@@ -38,15 +38,21 @@ func timing(promptAfter, screenAfter time.Duration) *prompt.Timing {
 // gives, with the time it gave it.
 type call struct {
 	at        time.Time
-	started   *session.Kind // nil: tick, ended or dismissed
+	started   *session.Kind // nil: one of the others, or a tick
 	ended     bool
 	dismissed bool
+	paused    bool
+	resumed   bool
+	test      bool
 }
 
 func started(at time.Time, k session.Kind) call { return call{at: at, started: &k} }
 func ended(at time.Time) call                   { return call{at: at, ended: true} }
 func tick(at time.Time) call                    { return call{at: at} }
 func dismissed(at time.Time) call               { return call{at: at, dismissed: true} }
+func paused(at time.Time) call                  { return call{at: at, paused: true} }
+func resumed(at time.Time) call                 { return call{at: at, resumed: true} }
+func testPrompt(at time.Time) call              { return call{at: at, test: true} }
 
 type given struct {
 	at time.Time
@@ -65,6 +71,12 @@ func run(tm prompt.Timing, calls ...call) []given {
 			ins = c.Ended(cl.at)
 		case cl.dismissed:
 			ins = c.Dismissed(cl.at)
+		case cl.paused:
+			ins = c.Paused(cl.at)
+		case cl.resumed:
+			ins = c.Resumed(cl.at)
+		case cl.test:
+			ins = c.TestPrompt(cl.at)
 		default:
 			ins = c.Tick(cl.at)
 		}
@@ -207,6 +219,63 @@ func TestTouchPromptController(t *testing.T) {
 			want:   []given{{ms(250), showSign}, {ms(4250), signScreenHighlight}},
 		},
 		{
+			name:  "paused: a Touch Wait never shows",
+			calls: []call{paused(ms(0)), started(ms(100), session.Sign), tick(ms(350)), tick(ms(10350)), ended(ms(12000))},
+			want:  nil,
+		},
+		{
+			name:  "pausing hides the Touch Prompt, highlights included",
+			calls: []call{started(ms(0), session.Sign), tick(ms(250)), tick(ms(5250)), paused(ms(6000)), tick(ms(10250)), ended(ms(12000))},
+			want:  []given{{ms(250), showSign}, {ms(5250), signPromptHighlight}, {ms(6000), hide}},
+		},
+		{
+			name:  "pausing within the Threshold stops the Touch Prompt showing",
+			calls: []call{started(ms(0), session.Sign), paused(ms(100)), tick(ms(250)), ended(ms(3000))},
+			want:  nil,
+		},
+		{
+			name: "resuming prompts again from the next Touch Wait",
+			calls: []call{
+				paused(ms(0)), started(ms(100), session.Sign), resumed(ms(1000)), tick(ms(1250)), ended(ms(3000)),
+				started(ms(4000), session.Authenticate), tick(ms(4250)), ended(ms(5000)),
+			},
+			want: []given{{ms(4250), showAuth}, {ms(5000), hide}},
+		},
+		{
+			name:  "the test prompt shows at once for 3 s",
+			calls: []call{testPrompt(ms(0)), tick(ms(2999)), tick(ms(3000)), tick(ms(5000))},
+			want:  []given{{ms(0), showSign}, {ms(3000), hide}},
+		},
+		{
+			name:  "the test prompt shows even while paused",
+			calls: []call{paused(ms(0)), testPrompt(ms(1000)), tick(ms(4000))},
+			want:  []given{{ms(1000), showSign}, {ms(4000), hide}},
+		},
+		{
+			name:   "the test prompt follows the highlight settings",
+			timing: timing(0, 2*time.Second),
+			calls:  []call{testPrompt(ms(0)), tick(ms(2000)), tick(ms(3000))},
+			want:   []given{{ms(0), signPromptHighlight}, {ms(2000), signScreenHighlight}, {ms(3000), hide}},
+		},
+		{
+			name:  "closing the test prompt does not silence the next Touch Wait",
+			calls: []call{testPrompt(ms(0)), dismissed(ms(1000)), tick(ms(3000)), started(ms(4000), session.Sign), tick(ms(4250))},
+			want:  []given{{ms(0), showSign}, {ms(1000), hide}, {ms(4250), showSign}},
+		},
+		{
+			name:  "a Touch Wait ending within the Threshold leaves the test prompt alone",
+			calls: []call{testPrompt(ms(0)), started(ms(500), session.Authenticate), ended(ms(600)), tick(ms(3000))},
+			want:  []given{{ms(0), showSign}, {ms(3000), hide}},
+		},
+		{
+			name: "a Touch Wait during the test prompt takes it over",
+			calls: []call{
+				testPrompt(ms(0)), started(ms(1000), session.Authenticate), tick(ms(1250)),
+				tick(ms(3000)), tick(ms(6250)), ended(ms(7000)),
+			},
+			want: []given{{ms(0), showSign}, {ms(1250), showAuth}, {ms(6250), authPromptHighlight}, {ms(7000), hide}},
+		},
+		{
 			name:  "ended with nothing shown or pending gives nothing",
 			calls: []call{ended(ms(0)), tick(ms(500))},
 			want:  nil,
@@ -249,5 +318,17 @@ func TestNextDeadlineSaysWhenToTick(t *testing.T) {
 	c.Tick(ms(61250))
 	if _, ok := c.NextDeadline(); ok {
 		t.Fatal("hidden by the safety limit: no tick is needed until something changes")
+	}
+}
+
+func TestNextDeadlineEndsTheTestPrompt(t *testing.T) {
+	c := prompt.NewController(standard)
+	c.TestPrompt(ms(0))
+	if d, ok := c.NextDeadline(); !ok || !d.Equal(ms(3000)) {
+		t.Fatalf("got %v, %v; want the test prompt's end at %v", d, ok, ms(3000))
+	}
+	c.Started(session.Sign, ms(2900))
+	if d, ok := c.NextDeadline(); !ok || !d.Equal(ms(3000)) {
+		t.Fatalf("Threshold pending: got %v, %v; want the test prompt's end at %v", d, ok, ms(3000))
 	}
 }

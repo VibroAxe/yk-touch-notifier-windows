@@ -319,7 +319,13 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 - Close button: hide for the rest of the current Touch Wait (the Card
   Operation's touch); the next Touch Wait shows again.
 - After either, nothing shows until `ended`, even if a new kind arrives.
-- "Show test prompt": show for 3 s regardless of pause.
+- Pause: hides anything shown and cancels a scheduled show; while paused,
+  Touch Waits never show. Resume takes effect from the next Touch Wait.
+- "Show test prompt" (the Test Prompt): a Sign Touch Prompt shown at once for
+  3 s regardless of pause, escalating by the same highlight settings. The
+  close button hides it without silencing the next Touch Wait; an `ended`
+  leaves it alone; a Touch Wait that passes the Threshold meanwhile replaces
+  it with the real Touch Prompt.
 
 ### Prompt Window and Tray
 
@@ -340,7 +346,13 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   separate click-through, no-activate windows with per-pixel alpha, fade in
   and sit below the Touch Prompt; the Touch Prompt never pulses.
 - Tray icon with: Pause prompts / Resume prompts, Show test prompt, Open
-  settings file, Open log folder, Quit.
+  settings file, Open log folder, Quit. The icon is drawn at run time: the
+  fingerprint glyph in white on a disc of the prompt colour, grey while
+  paused; the tooltip says on or paused. A greyed menu line says that
+  `scdaemonMode` and `relayLog` apply after `gpgconf --kill all`. Open settings
+  file creates the file with every default if missing, then opens it with the
+  `.json` handler, or Notepad if there is none. The icon is added again if
+  Explorer restarts.
 
 ### Settings
 

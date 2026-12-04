@@ -16,8 +16,24 @@ FIDO2 and PIV are out of scope.
 > recognises Touch Waits; the Notifier shows the Touch Prompt in the middle of
 > the window you are working in, adding a glow round it after 5 s and round
 > the whole monitor after 10 s, with a close button and settings for its
-> position and colours (tickets 02 to 05), and installs per user without
-> administrator rights. The tray icon (pause, test prompt) is still to come.
+> position and colours (tickets 02 to 05). It has a tray icon (ticket 06) and
+> installs per user without administrator rights (ticket 07).
+
+## Tray icon
+
+The Notifier shows a fingerprint icon in the notification area (grey while
+paused; Windows may put it in the overflow until you pin it). Click it for:
+
+- **Pause prompts / Resume prompts:** stops or restarts Touch Prompts. GnuPG
+  is not affected either way.
+- **Show test prompt:** shows the Touch Prompt for 3 s, even while paused,
+  so you can check its position and colours.
+- **Open settings file:** creates the settings file with every default if it
+  is not there yet, then opens it (in Notepad if no editor is set for `.json`).
+- **Open log folder:** where the Relay's diagnostic log goes when `relayLog`
+  is on.
+- **Quit:** stops the Notifier. GnuPG carries on; the Notifier starts again
+  when you next sign in.
 
 ## How it works
 
@@ -86,8 +102,9 @@ sign-in entry and the programs. Settings and logs are kept unless you add
 
 ## Settings
 
-`%APPDATA%\yk-touch-notifier-windows\settings.json`. Every key is optional,
-and a missing or invalid value uses the default:
+`%APPDATA%\yk-touch-notifier-windows\settings.json` (the tray's **Open
+settings file** creates it). Every key is optional, and a missing or invalid
+value uses the default:
 
 ```json
 {
@@ -139,7 +156,7 @@ and a missing or invalid value uses the default:
 
 | Document | What it holds |
 |---|---|
-| [CONTEXT.md](CONTEXT.md) | Glossary: Relay, Notifier, Card Operation, PIN Entry, Touch Wait, Touch Prompt, Threshold |
+| [CONTEXT.md](CONTEXT.md) | Glossary: Relay, Notifier, Card Operation, PIN Entry, Touch Wait, Touch Prompt, highlights, Test Prompt, Threshold |
 | [docs/adr/](docs/adr/) | Architecture decisions and why they were made |
 | [.scratch/touch-notifier/spec.md](.scratch/touch-notifier/spec.md) | The full spec: user stories, design, testing |
 | [.scratch/touch-notifier/prototype-scd-proxy.md](.scratch/touch-notifier/prototype-scd-proxy.md) | Prototype evidence: captured protocol sequences and timings |

@@ -11,6 +11,9 @@ import (
 // Never, as a highlight delay, turns that highlight off.
 const Never time.Duration = -1
 
+// TestPromptFor is how long the test prompt shows.
+const TestPromptFor = 3 * time.Second
+
 // SafetyHideAfter is how long after showing the Touch Prompt hides itself if
 // the Touch Wait never ends.
 const SafetyHideAfter = 60 * time.Second
@@ -43,6 +46,8 @@ type Controller struct {
 	// silenced: closed, or hidden by the safety limit; nothing shows again
 	// until the Touch Wait ends
 	silenced bool
+	paused   bool // Pause prompts from the tray: Touch Waits never show
+	test     bool // what is shown is the test prompt, not a Touch Wait
 }
 
 // NewController returns a Controller working to timing.
@@ -53,10 +58,10 @@ func NewController(timing Timing) *Controller {
 // Started records that a Touch Wait began for kind at now.
 func (c *Controller) Started(kind session.Kind, now time.Time) []Instruction {
 	c.kind = kind
-	if c.silenced {
+	if c.silenced || c.paused {
 		return nil
 	}
-	if c.shown {
+	if c.shown && !c.test {
 		return []Instruction{c.show()}
 	}
 	c.pending, c.showAt = true, now.Add(c.timing.Threshold)
@@ -66,7 +71,7 @@ func (c *Controller) Started(kind session.Kind, now time.Time) []Instruction {
 // Ended records that the Touch Wait ended at now.
 func (c *Controller) Ended(now time.Time) []Instruction {
 	c.pending, c.silenced = false, false
-	if c.shown {
+	if c.shown && !c.test {
 		c.hide()
 		return []Instruction{{Show: false}}
 	}
@@ -79,18 +84,51 @@ func (c *Controller) Dismissed(now time.Time) []Instruction {
 	if !c.shown {
 		return nil
 	}
+	if c.test {
+		c.hide()
+		return []Instruction{{Show: false}}
+	}
 	return c.silence()
+}
+
+// TestPrompt shows the Touch Prompt for TestPromptFor, as the tray's Show
+// test prompt asks.
+func (c *Controller) TestPrompt(now time.Time) []Instruction {
+	c.test, c.shown, c.shownAt, c.kind = true, true, now, session.Sign
+	c.light(now)
+	return []Instruction{c.show()}
+}
+
+// Paused records that Touch Prompts were paused at now.
+func (c *Controller) Paused(now time.Time) []Instruction {
+	c.paused, c.pending = true, false
+	if c.shown {
+		c.hide()
+		return []Instruction{{Show: false}}
+	}
+	return nil
+}
+
+// Resumed records that Touch Prompts were resumed at now.
+func (c *Controller) Resumed(now time.Time) []Instruction {
+	c.paused = false
+	return nil
 }
 
 // Tick tells the Controller the time is now; call it at NextDeadline.
 func (c *Controller) Tick(now time.Time) []Instruction {
 	if c.pending && !now.Before(c.showAt) {
+		c.hide() // a test prompt gives way to the real one
 		c.pending, c.shown, c.shownAt = false, true, now
 		c.light(now)
 		return []Instruction{c.show()}
 	}
 	if !c.shown {
 		return nil
+	}
+	if c.test && !now.Before(c.shownAt.Add(TestPromptFor)) {
+		c.hide()
+		return []Instruction{{Show: false}}
 	}
 	if !now.Before(c.shownAt.Add(SafetyHideAfter)) {
 		return c.silence()
@@ -103,19 +141,27 @@ func (c *Controller) Tick(now time.Time) []Instruction {
 
 // NextDeadline is when Tick next needs calling, if at all.
 func (c *Controller) NextDeadline() (time.Time, bool) {
-	if c.pending {
-		return c.showAt, true
-	}
-	if !c.shown {
-		return time.Time{}, false
-	}
-	next := c.shownAt.Add(SafetyHideAfter)
-	for _, h := range c.highlights() {
-		if at, ok := h.due(); ok && at.Before(next) {
+	var next time.Time
+	soonest := func(at time.Time) {
+		if next.IsZero() || at.Before(next) {
 			next = at
 		}
 	}
-	return next, true
+	if c.pending {
+		soonest(c.showAt)
+	}
+	if c.shown {
+		if c.test {
+			soonest(c.shownAt.Add(TestPromptFor))
+		}
+		soonest(c.shownAt.Add(SafetyHideAfter))
+		for _, h := range c.highlights() {
+			if at, ok := h.due(); ok {
+				soonest(at)
+			}
+		}
+	}
+	return next, !next.IsZero()
 }
 
 // highlight is one highlight's switch and its delay.
@@ -156,7 +202,7 @@ func (c *Controller) show() Instruction {
 }
 
 func (c *Controller) hide() {
-	c.shown = false
+	c.shown, c.test = false, false
 	c.lit.prompt, c.lit.screen = false, false
 }
 

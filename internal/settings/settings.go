@@ -7,7 +7,12 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 // Mode is how the Relay starts the real scdaemon (ADR-0005).
@@ -119,6 +124,44 @@ func Load(path string) Settings {
 	}
 	return s
 }
+
+// Create writes a settings file holding every default at path, unless a file
+// is already there.
+func Create(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	d := Defaults()
+	lines := []string{
+		"{",
+		fmt.Sprintf(`  "thresholdMs": %d,`, d.ThresholdMs),
+		fmt.Sprintf(`  "scdaemonMode": %q,`, d.ScdaemonMode),
+		fmt.Sprintf(`  "relayLog": %t,`, d.RelayLog),
+		fmt.Sprintf(`  "promptPosition": %q,`, d.PromptPosition),
+		fmt.Sprintf(`  "promptColour": %q,`, d.PromptColour),
+		fmt.Sprintf(`  "promptHighlightColour": [%q, %q],`, d.PromptHighlight.Edge, d.PromptHighlight.Fade),
+		fmt.Sprintf(`  "screenHighlightColour": [%q, %q],`, d.ScreenHighlight.Edge, d.ScreenHighlight.Fade),
+		fmt.Sprintf(`  "promptHighlightAfterMs": %d,`, d.PromptHighlightAfterMs),
+		fmt.Sprintf(`  "screenHighlightAfterMs": %d`, d.ScreenHighlightAfterMs),
+		"}",
+		"",
+	}
+	_, err = f.WriteString(strings.Join(lines, "\r\n"))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// String writes c as "#RRGGBB".
+func (c Colour) String() string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
 
 // delay decodes a highlight delay: whole milliseconds, or -1 for never.
 func delay(raw json.RawMessage) (int, bool) {

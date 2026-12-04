@@ -3,6 +3,7 @@ package settings_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/settings"
@@ -25,6 +26,45 @@ func TestMissingFileGivesDefaults(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+func TestCreateWritesEveryDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "yk-touch-notifier-windows", "settings.json")
+	if err := settings.Create(path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"thresholdMs": 250`, `"scdaemonMode": "server"`, `"relayLog": false`,
+		`"promptPosition": "centre"`, `"promptColour": "#1F2A44"`,
+		`"promptHighlightColour": [`, `"#B9DCFF"`, `"#3C82FF"`,
+		`"screenHighlightColour": [`, `"#FF6E00"`, `"#D21900"`,
+		`"promptHighlightAfterMs": 5000`, `"screenHighlightAfterMs": 10000`,
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("file lacks %s:\n%s", want, data)
+		}
+	}
+	if got := settings.Load(path); got != settings.Defaults() {
+		t.Fatalf("reading it back: got %+v", got)
+	}
+}
+
+func TestCreateLeavesAnExistingFileAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	mine := []byte(`{"thresholdMs": 900}`)
+	if err := os.WriteFile(path, mine, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Create(path); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); string(data) != string(mine) {
+		t.Fatalf("file changed to %s", data)
 	}
 }
 

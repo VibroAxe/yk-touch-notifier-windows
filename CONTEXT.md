@@ -38,6 +38,10 @@ _Avoid_: border, halo
 A pulsing glow round the edges of the whole monitor, added when the Touch Wait goes on for a set time after the Touch Prompt appears (10 s unless set otherwise).
 _Avoid_: screen flash, frame
 
+**Test Prompt**:
+The Touch Prompt shown for 3 s on request from the tray, with no Touch Wait behind it; shown even while Touch Prompts are paused, and replaced by a real Touch Prompt if a Touch Wait passes the Threshold meanwhile.
+_Avoid_: demo, preview
+
 **Threshold**:
 How long a Touch Wait must last before the Touch Prompt appears.
 _Avoid_: delay, timeout
