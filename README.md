@@ -1,0 +1,95 @@
+# YubiKey Touch Notifier for Windows
+
+Shows an on-screen prompt on Windows when a YubiKey is waiting to be touched
+during a GnuPG operation, and removes it the moment you touch the key or the
+operation ends.
+
+It covers everything that goes through the Windows gpg-agent:
+
+- signing (`gpg --clearsign`, `git commit -S`, …)
+- SSH authentication from WSL (via a Pageant relay) and from Win32-OpenSSH
+- decryption
+
+FIDO2 and PIV are out of scope.
+
+> **Status: design complete, not yet implemented.** A throwaway prototype has
+> proved the approach on GnuPG 2.5.18. The spec is ready and the Go
+> implementation has not started. Nothing here is ready to install.
+
+## How it works
+
+```
+gpg / ssh / git
+      │
+  gpg-agent ──stdio──► yktn-relay ──stdio──► scdaemon ──► YubiKey
+                            │
+                   named pipe: "touch needed: sign" / "ended"
+                            ▼
+                      yktn-notifier ──► Touch Prompt on screen
+```
+
+- **Relay:** `gpg-agent.conf` gets one line,
+  `scdaemon-program <path to yktn-relay.exe>`. gpg-agent then starts the
+  Relay instead of scdaemon. The Relay starts the real scdaemon and passes
+  every byte between them unchanged.
+- **Detecting the touch:** the Relay reads only command names and status
+  keywords, never arguments or data. That is enough to tell when the card
+  has accepted the PIN and is waiting for a touch. It never shows a prompt
+  while pinentry is asking for the PIN.
+- **Notifier:** a tray program that draws a small always-on-top prompt. The
+  prompt never takes focus, and it says whether the card is waiting to
+  **sign**, **authenticate (SSH)** or **decrypt**.
+- **Failure safety:** if the Notifier is not running or crashes, GnuPG
+  carries on as normal.
+
+Both programs are written in Go, as single executables with no runtime to
+install.
+
+## Safety
+
+- **PINs:** PINs pass through the Relay on their way to scdaemon. The Relay
+  never reads, logs, stores or forwards them anywhere else. See
+  [ADR-0003](docs/adr/0003-relay-reads-keywords-only.md).
+- **Pipe messages:** only "a touch is needed for X" and "it ended" leave the
+  Relay. The pipe is limited to your Windows account.
+- **Rollback:** remove the `scdaemon-program` line from
+  `%APPDATA%\gnupg\gpg-agent.conf`, then run:
+
+  ```powershell
+  gpgconf --kill all
+  ```
+
+## Requirements
+
+- Windows 10 or 11, x64
+- GnuPG for Windows (Gpg4win), tested with 2.5.18
+- A YubiKey with the OpenPGP applet and touch enabled (`ykman openpgp keys set-touch`)
+- Unsigned builds will not run while **Smart App Control** is enforcing. Code
+  signing is still an open decision.
+
+## Documentation
+
+| Document | What it holds |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | Glossary: Relay, Notifier, Card Operation, PIN Entry, Touch Wait, Touch Prompt, Threshold |
+| [docs/adr/](docs/adr/) | Architecture decisions and why they were made |
+| [.scratch/touch-notifier/spec.md](.scratch/touch-notifier/spec.md) | The full spec: user stories, design, testing |
+| [.scratch/touch-notifier/prototype-scd-proxy.md](.scratch/touch-notifier/prototype-scd-proxy.md) | Prototype evidence: captured protocol sequences and timings |
+| [.scratch/touch-notifier/issues/](.scratch/touch-notifier/issues/) | Tickets (local Markdown issue tracker) |
+| [docs/agents/](docs/agents/) | Configuration for the coding-agent skills used on this repo |
+
+## Prototype
+
+`scdproxy.cs` is the throwaway C# relay used to prove the approach. It will be
+removed once the Go Relay replaces it. It logs command names and keywords
+(never arguments) to `%TEMP%\scd-proxy.log`.
+
+To build it with the compiler that ships with Windows:
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:scd-proxy.exe scdproxy.cs
+```
+
+## Licence
+
+[MIT](LICENSE) © 2026 James Kinsman
