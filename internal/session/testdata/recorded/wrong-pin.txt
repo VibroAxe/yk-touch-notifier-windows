@@ -1,0 +1,51 @@
+# RECORDED through yktn-relay on 2026-12-04 (ticket 03), straight from relay.log.
+# The '=>' lines were written by the Relay and then checked by hand against
+# the state machine rules in the spec before being committed.
+11:05:06.035 agent SERIALNO
+11:05:06.036 scd S SERIALNO +1ms
+11:05:06.036 scd OK +1ms
+11:05:06.037 agent SERIALNO
+11:05:06.037 scd S SERIALNO +0ms
+11:05:06.037 scd OK +0ms
+11:05:06.038 agent GETATTR
+11:05:06.038 scd S KEY-FPR +0ms
+11:05:06.038 scd S KEY-FPR +0ms
+11:05:06.038 scd S KEY-FPR +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent GETATTR
+11:05:06.038 scd S SERIALNO +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent GETATTR
+11:05:06.038 scd S $SIGNKEYID +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent READKEY
+11:05:06.038 scd D +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent GETATTR
+11:05:06.038 scd S SERIALNO +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent GETATTR
+11:05:06.038 scd S $ENCRKEYID +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.038 agent READKEY
+11:05:06.038 scd D +0ms
+11:05:06.038 scd OK +0ms
+11:05:06.041 agent SERIALNO
+11:05:06.045 scd S SERIALNO +3ms
+11:05:06.045 scd OK +3ms
+11:05:06.045 agent KEYINFO
+11:05:06.046 scd S KEYINFO +1ms
+11:05:06.046 scd OK +1ms
+11:05:06.047 agent SETDATA
+11:05:06.047 scd OK +0ms
+11:05:06.047 agent PKSIGN
+=> started sign
+11:05:06.050 scd INQUIRE NEEDPIN +3ms
+=> ended sign
+11:05:08.647 agent D
+11:05:08.647 agent END
+=> started sign
+11:05:08.649 scd ERR +2ms
+=> ended sign
+11:05:08.652 agent RESTART
+11:05:08.652 scd OK +0ms

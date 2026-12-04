@@ -1,0 +1,91 @@
+# RECORDED through yktn-relay on 2026-12-04 (ticket 03), straight from relay.log.
+# The '=>' lines were written by the Relay and then checked by hand against
+# the state machine rules in the spec before being committed.
+11:05:56.823 agent SERIALNO
+11:05:56.824 scd S SERIALNO +0ms
+11:05:56.824 scd OK +0ms
+11:05:56.824 agent KEYINFO
+11:05:56.825 scd S KEYINFO +1ms
+11:05:56.826 scd S KEYINFO +2ms
+11:05:56.841 scd OK +16ms
+11:05:56.842 agent READKEY
+11:05:56.847 scd D +5ms
+11:05:56.847 scd OK +5ms
+11:05:56.847 agent GETATTR
+11:05:56.849 scd S $DISPSERIALNO +1ms
+11:05:56.849 scd OK +1ms
+11:05:56.849 agent READKEY
+11:05:56.881 scd D +32ms
+11:05:56.881 scd OK +32ms
+11:05:56.881 agent GETATTR
+11:05:56.882 scd S $DISPSERIALNO +1ms
+11:05:56.882 scd OK +1ms
+11:05:56.882 agent RESTART
+11:05:56.882 scd OK +0ms
+11:05:56.887 agent SERIALNO
+11:05:56.888 scd S SERIALNO +1ms
+11:05:56.888 scd OK +1ms
+11:05:56.888 agent KEYINFO
+11:05:56.890 scd S KEYINFO +1ms
+11:05:56.890 scd OK +1ms
+11:05:56.890 agent SETDATA
+11:05:56.890 scd OK +0ms
+11:05:56.890 agent PKAUTH
+=> started authenticate
+11:05:56.892 scd INQUIRE PINCACHE_GET +2ms
+11:05:56.892 agent D
+11:05:56.892 agent END
+11:05:56.901 scd S PINCACHE_PUT +8ms
+11:05:57.905 scd D +1013ms
+11:05:57.907 scd OK +1015ms
+=> ended authenticate
+11:05:57.907 agent RESTART
+11:05:57.907 scd OK +0ms
+11:05:57.960 agent SERIALNO
+11:05:57.961 scd S SERIALNO +0ms
+11:05:57.961 scd OK +0ms
+11:05:57.961 agent SERIALNO
+11:05:57.961 scd S SERIALNO +0ms
+11:05:57.961 scd OK +0ms
+11:05:57.962 agent GETATTR
+11:05:57.962 scd S KEY-FPR +0ms
+11:05:57.962 scd S KEY-FPR +0ms
+11:05:57.962 scd S KEY-FPR +0ms
+11:05:57.962 scd OK +0ms
+11:05:57.962 agent GETATTR
+11:05:57.962 scd S SERIALNO +0ms
+11:05:57.962 scd OK +0ms
+11:05:57.962 agent GETATTR
+11:05:57.962 scd S $SIGNKEYID +0ms
+11:05:57.962 scd OK +0ms
+11:05:57.962 agent READKEY
+11:05:57.962 scd D +0ms
+11:05:57.962 scd OK +0ms
+11:05:57.962 agent GETATTR
+11:05:57.962 scd S SERIALNO +0ms
+11:05:57.962 scd OK +0ms
+11:05:57.963 agent GETATTR
+11:05:57.963 scd S $ENCRKEYID +0ms
+11:05:57.963 scd OK +0ms
+11:05:57.963 agent READKEY
+11:05:57.963 scd D +0ms
+11:05:57.963 scd OK +0ms
+11:05:57.966 agent SERIALNO
+11:05:57.966 scd S SERIALNO +0ms
+11:05:57.966 scd OK +0ms
+11:05:57.966 agent KEYINFO
+11:05:57.968 scd S KEYINFO +1ms
+11:05:57.968 scd OK +1ms
+11:05:57.969 agent SETDATA
+11:05:57.969 scd OK +0ms
+11:05:57.969 agent PKSIGN
+=> started sign
+11:05:57.972 scd INQUIRE PINCACHE_GET +3ms
+11:05:57.972 agent D
+11:05:57.972 agent END
+11:05:57.980 scd S PINCACHE_PUT +8ms
+11:05:59.583 scd D +1611ms
+11:05:59.584 scd OK +1612ms
+=> ended sign
+11:05:59.587 agent RESTART
+11:05:59.587 scd OK +0ms

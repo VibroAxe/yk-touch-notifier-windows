@@ -221,10 +221,12 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
   `S PINCACHE_PUT` from scdaemon carries PIN material in its arguments.
 - Words are capped in length; a line with an over-long first word is
   treated as uninteresting, never buffered.
-- Bytes are forwarded before they are inspected; inspection can never delay
-  or alter forwarding. Each line is timestamped when read, before forwarding,
-  so ordering across the two directions is correct (the prototype logged after
-  forwarding and occasionally showed replies before requests).
+- Each chunk is timestamped when read and observed by the Relay Session
+  (pure, in memory, under a lock) before it is forwarded, so a reply can never
+  be observed ahead of the request that caused it (the prototype logged after
+  forwarding and occasionally showed replies before requests). Observation
+  never alters the bytes. Anything that does I/O (the log, the Event Channel)
+  happens after forwarding.
 
 ### Relay Session: state machine
 
@@ -246,7 +248,7 @@ Pending(kind)          # Touch Wait not yet confirmed
 
 PinEntry(kind) / Inquiry(kind)
   agent END                -> Pending(kind)
-  agent CAN                -> Pending(kind)          # ERR follows
+  agent CAN                -> (no change)            # ERR follows
   scd OK | ERR             -> Idle
 
 TouchWait(kind)

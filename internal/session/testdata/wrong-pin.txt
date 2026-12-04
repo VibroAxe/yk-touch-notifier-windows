@@ -1,0 +1,16 @@
+# Sign with a wrong PIN: rejected 6 ms after END, no touch.
+# Source: prototype capture 2026-12-04 10:01:57 (test B).
+# The brief started/ended pair after END is absorbed by the Notifier's Threshold.
+10:01:57.543 agent SETDATA
+10:01:57.543 scd OK
+10:01:57.543 agent PKSIGN
+=> started sign
+10:01:57.546 scd INQUIRE NEEDPIN
+=> ended sign
+10:02:08.782 agent D
+10:02:08.783 agent END
+=> started sign
+10:02:08.789 scd ERR
+=> ended sign
+10:02:08.792 agent RESTART
+10:02:08.793 scd OK

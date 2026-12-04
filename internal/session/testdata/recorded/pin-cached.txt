@@ -1,0 +1,51 @@
+# RECORDED through yktn-relay on 2026-12-04 (ticket 03), straight from relay.log.
+# The '=>' lines were written by the Relay and then checked by hand against
+# the state machine rules in the spec before being committed.
+11:05:28.632 agent SERIALNO
+11:05:28.632 scd S SERIALNO +0ms
+11:05:28.632 scd OK +0ms
+11:05:28.633 agent SERIALNO
+11:05:28.633 scd S SERIALNO +0ms
+11:05:28.633 scd OK +0ms
+11:05:28.633 agent GETATTR
+11:05:28.633 scd S KEY-FPR +0ms
+11:05:28.633 scd S KEY-FPR +0ms
+11:05:28.633 scd S KEY-FPR +0ms
+11:05:28.633 scd OK +0ms
+11:05:28.633 agent GETATTR
+11:05:28.633 scd S SERIALNO +0ms
+11:05:28.633 scd OK +0ms
+11:05:28.633 agent GETATTR
+11:05:28.633 scd S $SIGNKEYID +0ms
+11:05:28.633 scd OK +0ms
+11:05:28.633 agent READKEY
+11:05:28.634 scd D +0ms
+11:05:28.634 scd OK +0ms
+11:05:28.634 agent GETATTR
+11:05:28.634 scd S SERIALNO +0ms
+11:05:28.634 scd OK +0ms
+11:05:28.634 agent GETATTR
+11:05:28.634 scd S $ENCRKEYID +0ms
+11:05:28.634 scd OK +0ms
+11:05:28.634 agent READKEY
+11:05:28.634 scd D +0ms
+11:05:28.634 scd OK +0ms
+11:05:28.639 agent SERIALNO
+11:05:28.639 scd S SERIALNO +0ms
+11:05:28.639 scd OK +0ms
+11:05:28.639 agent KEYINFO
+11:05:28.641 scd S KEYINFO +1ms
+11:05:28.641 scd OK +1ms
+11:05:28.641 agent SETDATA
+11:05:28.641 scd OK +0ms
+11:05:28.641 agent PKSIGN
+=> started sign
+11:05:28.667 scd INQUIRE PINCACHE_GET +25ms
+11:05:28.667 agent D
+11:05:28.667 agent END
+11:05:28.677 scd S PINCACHE_PUT +9ms
+11:05:30.408 scd D +1741ms
+11:05:30.410 scd OK +1742ms
+=> ended sign
+11:05:30.413 agent RESTART
+11:05:30.413 scd OK +0ms

@@ -1,0 +1,43 @@
+# RECORDED through yktn-relay on 2026-12-04 (ticket 03), straight from relay.log.
+# The '=>' lines were written by the Relay and then checked by hand against
+# the state machine rules in the spec before being committed.
+11:05:45.952 agent SERIALNO
+11:05:45.953 scd S SERIALNO +1ms
+11:05:45.953 scd OK +1ms
+11:05:45.953 agent KEYINFO
+11:05:45.955 scd S KEYINFO +1ms
+11:05:45.957 scd S KEYINFO +3ms
+11:05:45.972 scd OK +19ms
+11:05:45.973 agent READKEY
+11:05:45.978 scd D +4ms
+11:05:45.978 scd OK +4ms
+11:05:45.978 agent GETATTR
+11:05:45.980 scd S $DISPSERIALNO +1ms
+11:05:45.980 scd OK +1ms
+11:05:45.980 agent READKEY
+11:05:46.011 scd D +31ms
+11:05:46.011 scd OK +31ms
+11:05:46.012 agent GETATTR
+11:05:46.013 scd S $DISPSERIALNO +1ms
+11:05:46.013 scd OK +1ms
+11:05:46.013 agent RESTART
+11:05:46.013 scd OK +0ms
+11:05:46.018 agent SERIALNO
+11:05:46.019 scd S SERIALNO +1ms
+11:05:46.019 scd OK +1ms
+11:05:46.019 agent KEYINFO
+11:05:46.021 scd S KEYINFO +1ms
+11:05:46.021 scd OK +1ms
+11:05:46.021 agent SETDATA
+11:05:46.021 scd OK +0ms
+11:05:46.021 agent PKAUTH
+=> started authenticate
+11:05:46.023 scd INQUIRE PINCACHE_GET +2ms
+11:05:46.023 agent D
+11:05:46.023 agent END
+11:05:46.032 scd S PINCACHE_PUT +8ms
+11:05:47.905 scd D +1881ms
+11:05:47.906 scd OK +1882ms
+=> ended authenticate
+11:05:47.906 agent RESTART
+11:05:47.906 scd OK +0ms

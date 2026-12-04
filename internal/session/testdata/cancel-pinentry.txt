@@ -1,0 +1,13 @@
+# Sign, pinentry cancelled: agent sends CAN, scdaemon answers ERR.
+# Source: prototype capture 2026-12-04 10:02:10 (test C).
+# No Touch Wait after PIN Entry, so nothing after the first ended.
+10:02:10.884 agent SETDATA
+10:02:10.884 scd OK
+10:02:10.884 agent PKSIGN
+=> started sign
+10:02:10.886 scd INQUIRE NEEDPIN
+=> ended sign
+10:02:14.501 agent CAN
+10:02:14.501 scd ERR
+10:02:14.506 agent RESTART
+10:02:14.507 scd OK

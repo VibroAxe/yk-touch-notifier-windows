@@ -1,0 +1,15 @@
+# Sign with the PIN cached: the agent answers PINCACHE_GET in ms, no pinentry.
+# Source: prototype capture 2026-12-04 10:02:30 (test D).
+10:02:30.854 agent SETDATA
+10:02:30.854 scd OK
+10:02:30.854 agent PKSIGN
+=> started sign
+10:02:30.856 scd INQUIRE PINCACHE_GET
+10:02:30.858 agent D
+10:02:30.858 agent END
+10:02:30.866 scd S PINCACHE_PUT
+10:02:34.039 scd D
+10:02:34.040 scd OK
+=> ended sign
+10:02:34.043 agent RESTART
+10:02:34.044 scd OK

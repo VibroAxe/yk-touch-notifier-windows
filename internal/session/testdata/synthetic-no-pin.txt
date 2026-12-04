@@ -1,0 +1,7 @@
+# SYNTHETIC (not captured): the card still holds a verified PIN, so scdaemon
+# asks for nothing; the Touch Wait runs straight from the command.
+12:00:00.000 agent PKSIGN
+=> started sign
+12:00:02.500 scd D
+12:00:02.501 scd OK
+=> ended sign

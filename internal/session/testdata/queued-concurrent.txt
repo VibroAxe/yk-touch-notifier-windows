@@ -1,0 +1,27 @@
+# Two Card Operations, scdaemon in --server mode: an SSH auth from WSL waits
+# for a touch while gpg --clearsign is queued by gpg-agent, then runs.
+# Source: prototype capture 2026-12-04 10:28:30 (test G).
+10:28:30.518 agent PKAUTH
+=> started authenticate
+10:28:30.520 scd INQUIRE NEEDPIN
+=> ended authenticate
+10:28:38.397 agent D
+10:28:38.397 agent END
+=> started authenticate
+10:28:38.455 scd S PINCACHE_PUT
+10:28:50.393 scd D
+10:28:50.395 scd OK
+=> ended authenticate
+10:28:51.790 agent SETDATA
+10:28:51.790 scd OK
+10:28:51.806 agent PKSIGN
+=> started sign
+10:28:51.808 scd INQUIRE NEEDPIN
+=> ended sign
+10:28:56.435 agent D
+10:28:56.436 agent END
+=> started sign
+10:28:56.444 scd S PINCACHE_PUT
+10:28:57.752 scd D
+10:28:57.754 scd OK
+=> ended sign

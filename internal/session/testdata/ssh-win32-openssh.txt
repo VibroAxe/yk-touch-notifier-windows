@@ -1,0 +1,15 @@
+# SSH auth from Win32-OpenSSH (ssh-keygen -Y sign via the Windows agent pipe).
+# Source: prototype capture 2026-12-04 10:25:37 (test E).
+10:25:37.643 agent SETDATA
+10:25:37.643 scd OK
+10:25:37.643 agent PKAUTH
+=> started authenticate
+10:25:37.646 scd INQUIRE NEEDPIN
+=> ended authenticate
+10:25:52.209 agent D
+10:25:52.210 agent END
+=> started authenticate
+10:25:52.220 scd S PINCACHE_PUT
+10:25:54.443 scd D
+10:25:54.444 scd OK
+=> ended authenticate

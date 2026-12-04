@@ -1,0 +1,33 @@
+# SSH auth from WSL (socat -> wsl2-ssh-pageant -> gpg-agent): key enumeration
+# rounds first, which must never start a Touch Wait, then PKAUTH.
+# Source: prototype capture 2026-12-04 09:57:21-09:57:32.
+09:57:25.129 agent SERIALNO
+09:57:25.130 scd S SERIALNO
+09:57:25.130 scd OK
+09:57:25.132 agent KEYINFO
+09:57:25.132 scd S KEYINFO
+09:57:25.133 scd S KEYINFO
+09:57:25.148 scd OK
+09:57:25.150 agent READKEY
+09:57:25.154 scd D
+09:57:25.154 scd OK
+09:57:25.154 agent GETATTR
+09:57:25.156 scd S KEY-ATTR
+09:57:25.156 scd OK
+09:57:25.190 agent RESTART
+09:57:25.190 scd OK
+09:57:25.554 agent SETDATA
+09:57:25.554 scd OK
+09:57:25.554 agent PKAUTH
+=> started authenticate
+09:57:25.557 scd INQUIRE NEEDPIN
+=> ended authenticate
+09:57:29.730 agent D
+09:57:29.730 agent END
+=> started authenticate
+09:57:29.739 scd S PINCACHE_PUT
+09:57:32.680 scd D
+09:57:32.682 scd OK
+=> ended authenticate
+09:57:32.682 agent RESTART
+09:57:32.682 scd OK

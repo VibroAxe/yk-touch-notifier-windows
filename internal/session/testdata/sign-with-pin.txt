@@ -1,0 +1,26 @@
+# Sign from Windows gpg, PIN not cached, touched after ~4 s.
+# Source: prototype capture 2026-12-04 10:02:16 (test A).
+# Format: <time> <agent|scd> <Assuan line>; "=> <started|ended> <kind>" is the
+# expected event, timed at the line above it. Expectations written by hand.
+10:02:16.535 scd OK
+10:02:16.539 agent SERIALNO
+10:02:16.539 scd S SERIALNO
+10:02:16.539 scd OK
+10:02:16.546 agent KEYINFO
+10:02:16.546 scd S KEYINFO
+10:02:16.546 scd OK
+10:02:16.549 agent SETDATA
+10:02:16.549 scd OK
+10:02:16.549 agent PKSIGN
+=> started sign
+10:02:16.552 scd INQUIRE NEEDPIN
+=> ended sign
+10:02:24.770 agent D
+10:02:24.771 agent END
+=> started sign
+10:02:24.828 scd S PINCACHE_PUT
+10:02:28.803 scd D
+10:02:28.804 scd OK
+=> ended sign
+10:02:28.805 agent RESTART
+10:02:28.809 scd OK

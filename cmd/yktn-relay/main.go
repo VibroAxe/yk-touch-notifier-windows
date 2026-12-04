@@ -12,12 +12,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/launch"
+	"github.com/vibroaxe/yk-touch-notifier-windows/internal/relaylog"
+	"github.com/vibroaxe/yk-touch-notifier-windows/internal/session"
 	"github.com/vibroaxe/yk-touch-notifier-windows/internal/settings"
 )
 
@@ -53,16 +58,25 @@ func run() int {
 		return 2
 	}
 
+	var log *relaylog.Log
+	if cfg.RelayLog {
+		log = relaylog.Open(logDir())
+		log.Comment("relay started %s; scdaemon %s %s", time.Now().Format(time.RFC3339), scdaemon, strings.Join(cmd.Args[1:], " "))
+	}
+	obs := newObserver(log)
+
 	// gpg-agent -> scdaemon. When gpg-agent closes our stdin, close
 	// scdaemon's so it sees end of input and shuts down.
 	go func() {
-		io.Copy(toScd, os.Stdin)
+		pump(session.FromAgent, os.Stdin, toScd, obs)
 		toScd.Close()
 	}()
 
 	// scdaemon -> gpg-agent, until scdaemon closes its output. All reads must
 	// finish before Wait, which closes the pipe.
-	io.Copy(os.Stdout, fromScd)
+	pump(session.FromScdaemon, fromScd, os.Stdout, obs)
+	obs.close()
+	log.Close()
 
 	err = cmd.Wait()
 	var exitErr *exec.ExitError
@@ -74,6 +88,82 @@ func run() int {
 		return 2
 	}
 	return 0
+}
+
+// pump copies src to dst unchanged. Each chunk is timestamped and observed
+// before it is forwarded, so a reply can never be seen ahead of its request.
+func pump(from session.Direction, src io.Reader, dst io.Writer, obs *observer) {
+	buf := make([]byte, 32*1024)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			obs.observe(from, time.Now(), buf[:n])
+			if _, werr := dst.Write(buf[:n]); werr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// record is what one Feed call produced.
+type record struct {
+	lines  []session.Line
+	events []session.Event
+}
+
+// observer feeds the Session and queues what it saw, in the order it saw
+// it, for a separate goroutine to log. The pumps never wait on I/O: if the
+// queue is full, the record is dropped.
+type observer struct {
+	mu     sync.Mutex
+	sess   *session.Session
+	out    chan record
+	done   chan struct{}
+	closed bool
+}
+
+func newObserver(log *relaylog.Log) *observer {
+	o := &observer{sess: session.New(), out: make(chan record, 1024), done: make(chan struct{})}
+	go func() {
+		for r := range o.out {
+			log.Record(r.lines, r.events)
+		}
+		close(o.done)
+	}()
+	return o
+}
+
+func (o *observer) observe(from session.Direction, at time.Time, chunk []byte) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	lines, events := o.sess.Feed(from, at, chunk)
+	if o.closed || (len(lines) == 0 && len(events) == 0) {
+		return
+	}
+	select {
+	case o.out <- record{lines, events}:
+	default:
+	}
+}
+
+// close stops the queue and waits for what is in it to be written.
+func (o *observer) close() {
+	o.mu.Lock()
+	o.closed = true // the agent pump may still be running
+	close(o.out)
+	o.mu.Unlock()
+	<-o.done
+}
+
+func logDir() string {
+	dir, err := os.UserCacheDir() // %LOCALAPPDATA% on Windows
+	if err != nil {
+		return os.TempDir()
+	}
+	return filepath.Join(dir, "yk-touch-notifier-windows")
 }
 
 func settingsPath() string {
