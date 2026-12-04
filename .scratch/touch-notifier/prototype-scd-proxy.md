@@ -87,14 +87,49 @@ the card is waiting for a touch; `OK`/`ERR` returns to idle. Not yet seen: an
 operation where scdaemon asks for no PIN at all (card PIN still verified);
 the timer must then run straight from the command.
 
+## Follow-up: other paths and concurrency (2026-12-04, 10:25)
+
+- **Win32-OpenSSH:** `ssh-keygen -Y sign` through the Windows agent pipe went
+  through the Relay as `PKAUTH` → `INQUIRE NEEDPIN` → `END` →
+  `S PINCACHE_PUT` → `D`/`OK` (touch wait 2.23 s). Same shape as WSL.
+- **Concurrency — socket bypass confirmed.** A WSL `ssh-keygen -Y sign` was
+  left waiting for a touch, then `gpg --clearsign` was started. The SSH
+  `PKAUTH` went through the Relay; the clearsign succeeded (signature made
+  10:25:59) but **no `PKSIGN` for it ever crossed the Relay**. gpg-agent sent
+  that second session to scdaemon's own socket (`%LOCALAPPDATA%\gnupg\S.scdaemon`),
+  which the Relay cannot see.
+- **Decrypt:** not testable yet. The card's encryption key
+  (`F995 0810 … 57AD C7A5`) has no matching public subkey in the local
+  keyring, so nothing can be encrypted to it.
+
+## Follow-up: --server removes the bypass (2026-12-04, 10:28)
+
+The proxy was changed to start the real scdaemon with `--server` in place of
+`--multi-server`. No `S.scdaemon` socket was created, gpg-agent's
+`GETINFO socket_name` got `ERR`, and `gpg --card-status` worked normally.
+Repeating the concurrency test:
+
+```
+10:28:30.518  agent -> PKAUTH            WSL ssh sign
+10:28:30.520  scd   <- INQUIRE NEEDPIN
+              (gpg clearsign started here, queued by gpg-agent)
+10:28:38.455  scd   <- S PINCACHE_PUT
+10:28:50.395  scd   <- D / OK  (+11996 ms)
+10:28:51.806  agent -> PKSIGN            gpg clearsign, now on the same pipe
+10:28:51.808  scd   <- INQUIRE NEEDPIN
+10:28:56.444  scd   <- S PINCACHE_PUT
+10:28:57.754  scd   <- D / OK  (+1319 ms)
+```
+
+Both signatures succeeded and both crossed the Relay. Recorded as ADR-0005.
+
 ## Not yet proven / open risks
 
-- **Socket bypass:** in `--multi-server` mode scdaemon also listens on a
-  socket and gpg-agent may route extra sessions through it, invisible to the
-  proxy. Not seen with one operation at a time; untested under concurrency.
-- `PKDECRYPT` (decrypt) not exercised.
-- PIN already cached (no `INQUIRE`) not exercised for timing.
-- Win32-OpenSSH path not exercised.
+- ~~Socket bypass~~: confirmed, then resolved with `--server` (ADR-0005).
+- `PKDECRYPT` (decrypt) not exercised: needs the card's encryption subkey in
+  the local keyring first.
+- ~~PIN already cached~~: exercised (`INQUIRE PINCACHE_GET`).
+- ~~Win32-OpenSSH path~~: exercised, same shape as WSL.
 - **Smart App Control:** the unsigned build is blocked while SAC is enforcing
   (it was turned off for this test). Distribution needs a trusted signature or
   SAC off.

@@ -106,8 +106,11 @@ static class ScdProxy
     static int Main(string[] args)
     {
         StringBuilder cmd = new StringBuilder();
-        foreach (string a in args)
+        foreach (string arg in args)
         {
+            // Experiment: --server opens no S.scdaemon socket, so gpg-agent
+            // cannot route a second session around the proxy.
+            string a = arg == "--multi-server" ? "--server" : arg;
             if (cmd.Length > 0) cmd.Append(' ');
             cmd.Append(a.IndexOf(' ') >= 0 ? "\"" + a + "\"" : a);
         }
