@@ -4,6 +4,8 @@ Shows an on-screen prompt on Windows when a YubiKey is waiting to be touched
 during a GnuPG operation, and removes it the moment you touch the key or the
 operation ends.
 
+![The Touch Prompt over a terminal during an SSH login: "Touch your YubiKey, to authenticate (SSH)", with a key badge on the fingerprint and a close button](docs/images/touch-prompt.png)
+
 It covers everything that goes through the Windows gpg-agent:
 
 - signing (`gpg --clearsign`, `git commit -S`, …)
