@@ -21,6 +21,42 @@ FIDO2 and PIV are out of scope.
 > position and colours (tickets 02 to 05). It has a tray icon (ticket 06) and
 > installs per user without administrator rights (ticket 07).
 
+## Install
+
+1. Download `yk-touch-notifier-windows-<version>.zip` from
+   [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases)
+   and unzip it. `SHA256SUMS.txt` on the same page lets you check the download.
+2. In the unzipped folder, run:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+The installer copies both programs to
+`%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` and checks that Windows
+will run the Relay. If Windows won't, it stops without touching GnuPG. It then
+starts the Notifier now and whenever you sign in. Finally, it shows the
+`scdaemon-program` line for `gpg-agent.conf`. Only if you agree does it add the
+line and restart GnuPG's daemons. Any other `scdaemon-program` line is turned
+into a comment, and uninstall turns it back. Running the installer again
+upgrades in place and never adds a second line.
+
+From a source checkout, `install.ps1` uses `yktn-relay.exe` and
+`yktn-notifier.exe` if they sit next to it, or the folder given with
+`-From`. Otherwise it builds them with Go. `-Yes` answers every question.
+
+## Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+This removes the `scdaemon-program` line, turns back anything install turned
+into a comment, and leaves the rest of `gpg-agent.conf` exactly as it was. It
+then restarts GnuPG's daemons and stops the Notifier. Finally, it removes the
+sign-in entry and the programs. Settings and logs are kept unless you add
+`-RemoveSettings`.
+
 ## Tray icon
 
 The Notifier shows a fingerprint icon in the notification area (grey while
@@ -65,42 +101,6 @@ gpg / ssh / git
 
 Both programs are written in Go, as single executables with no runtime to
 install.
-
-## Install
-
-1. Download `yk-touch-notifier-windows-<version>.zip` from
-   [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases)
-   and unzip it. `SHA256SUMS.txt` on the same page lets you check the download.
-2. In the unzipped folder, run:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-
-The installer copies both programs to
-`%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` and checks that Windows
-will run the Relay. If Windows won't, it stops without touching GnuPG. It then
-starts the Notifier now and whenever you sign in. Finally, it shows the
-`scdaemon-program` line for `gpg-agent.conf`. Only if you agree does it add the
-line and restart GnuPG's daemons. Any other `scdaemon-program` line is turned
-into a comment, and uninstall turns it back. Running the installer again
-upgrades in place and never adds a second line.
-
-From a source checkout, `install.ps1` uses `yktn-relay.exe` and
-`yktn-notifier.exe` if they sit next to it, or the folder given with
-`-From`. Otherwise it builds them with Go. `-Yes` answers every question.
-
-## Uninstall
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
-```
-
-This removes the `scdaemon-program` line, turns back anything install turned
-into a comment, and leaves the rest of `gpg-agent.conf` exactly as it was. It
-then restarts GnuPG's daemons and stops the Notifier. Finally, it removes the
-sign-in entry and the programs. Settings and logs are kept unless you add
-`-RemoveSettings`.
 
 ## Settings
 
