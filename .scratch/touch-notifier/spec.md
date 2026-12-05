@@ -109,15 +109,14 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 
 ### Two operations at once
 
-27. As a YubiKey user, I want a Card Operation started while another is
-    waiting for a touch to be queued and then prompted for in turn, so that
-    every operation gets a Touch Prompt.
+27. As a YubiKey user, I want card use from one program never to be blocked
+    by another program that has finished with the card but stays connected,
+    so that GnuPG keeps working (ADR-0006).
 28. As a YubiKey user, I want the PIN I type to go to the operation actually on
     the card, so that I cannot accidentally unlock the wrong one.
-29. As a YubiKey user, I want a setting to return to GnuPG's normal
-    multi-server behaviour, so that I can avoid gpg-agent's "insert smartcard"
-    message while an operation is queued, accepting that concurrent operations
-    then get no Touch Prompt.
+29. As a YubiKey user, I want a setting for server mode, so that I can have
+    a Touch Prompt for every operation, including one started while another
+    is under way, accepting that a lingering client then locks the card.
 
 ### Staying safe and out of the way
 
@@ -290,8 +289,8 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   `scdaemon.exe` is not there it exits non-zero with a clear message on
   stderr; gpg-agent then reports no card.
 - Passes every argument through unchanged, except `--multi-server`, which
-  becomes `--server` when `scdaemonMode` is `"server"` (default) (ADR-0005).
-  With `"multi-server"` nothing is rewritten.
+  becomes `--server` when `scdaemonMode` is `"server"` (ADR-0005). With
+  `"multi-server"` (default since v0.2.0, ADR-0006) nothing is rewritten.
 - stdin/stdout of the Relay are piped to scdaemon's; scdaemon's stderr is
   inherited. Exits when scdaemon exits, with its exit code.
 
@@ -358,7 +357,7 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 - One JSON file in `%APPDATA%\yk-touch-notifier-windows\`, read by both
   programs: `thresholdMs` (250), `scdaemonMode` (`"server"` |
-  `"multi-server"`, default `"server"`), `relayLog` (false), and for the
+  `"multi-server"`, default `"multi-server"`), `relayLog` (false), and for the
   Touch Prompt (ticket 05): `promptPosition` (`"centre"` | `"upperThird"`,
   default `"centre"`), `promptColour` (`"#1F2A44"`),
   `promptHighlightColour` (`["#B9DCFF", "#3C82FF"]`),
@@ -460,7 +459,9 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 - The Decrypt path has not yet been seen through a Relay; it is tracked as
   `issues/01-prove-decrypt-path.md` and is not blocking.
 - In `"server"` mode a queued operation makes gpg-agent show "insert the
-  smartcard with serial …". This is expected (ADR-0005).
+  smartcard with serial …" (ADR-0005), and a client that stays connected
+  locks every other card user out; hence the `"multi-server"` default
+  (ADR-0006, issue 08).
 - `scdproxy.cs` stays in the repository until the Go Relay replaces it, then
   is removed with `git rm`.
 - With Smart App Control enforcing, unsigned builds will not run at all, and

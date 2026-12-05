@@ -1,5 +1,7 @@
 # The Relay runs scdaemon with --server by default, with --multi-server as an option
 
+> **Default superseded by [ADR-0006](0006-multi-server-is-the-default.md)** (v0.2.0): `"multi-server"` is now the default, because in `"server"` mode a client that stays connected locks every other card user out. The setting and the rest of this record stand.
+
 gpg-agent starts the Relay with `--multi-server`, but by default the Relay starts the real scdaemon with `--server` instead. In `--multi-server` mode scdaemon also opens its own socket (`%LOCALAPPDATA%\gnupg\S.scdaemon`), and gpg-agent sends a second, concurrent session through it, so a Card Operation started while another is in its Touch Wait never crosses the Relay and gets no Touch Prompt (confirmed 2026-12-04). With `--server` there is no socket: gpg-agent's `GETINFO socket_name` gets `ERR`, and it queues the second session on the Relay's pipe until the first finishes. Both operations then succeed and both are seen.
 
 While a session is queued, gpg-agent shows pinentry asking to insert the smartcard with the card's serial number. That is arguably the right signal (it makes the queuing visible, and the PIN can only go to the operation actually on the card), but it reads like an error, so the mode is a setting: `scdaemonMode` in `settings.json`, `"server"` (default) or `"multi-server"` (pass the argument through unchanged: no queuing, no confusing prompt, but no Touch Prompt for concurrent operations).

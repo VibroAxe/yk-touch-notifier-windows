@@ -117,7 +117,7 @@ value uses the default:
   "screenHighlightColour": ["#FF6E00", "#D21900"],
   "promptHighlightAfterMs": 5000,
   "screenHighlightAfterMs": 10000,
-  "scdaemonMode": "server",
+  "scdaemonMode": "multi-server",
   "relayLog": false
 }
 ```
@@ -127,10 +127,20 @@ value uses the default:
 - Highlight colours: one colour, or a pair `[edge, fade]`.
 - Highlight delays: milliseconds after the prompt appears. `0` turns it on at
   once and `-1` turns it off.
-- `scdaemonMode` (`"server"` or `"multi-server"`, see
-  [ADR-0005](docs/adr/0005-relay-runs-scdaemon-in-server-mode.md)) and
-  `relayLog` take effect after `gpgconf --kill all`. The Notifier reads its
-  settings when it starts.
+- `scdaemonMode`: `"multi-server"` (the default, GnuPG's normal behaviour)
+  or `"server"`.
+  - In `"multi-server"` mode, a card operation that starts while another
+    program is still using the card gets no Touch Prompt. A single operation,
+    the usual case, always gets one.
+  - `"server"` mode prompts for every operation. The catch: a program that
+    has used the card but stays connected locks every other program out of
+    it until it closes. An `ssh` session left at a password prompt is enough.
+    That is why v0.2.0 changed the default; see
+    [ADR-0006](docs/adr/0006-multi-server-is-the-default.md).
+  - If your settings file was created by v0.1.0, it names `"server"`; change
+    it to `"multi-server"`.
+- `scdaemonMode` and `relayLog` take effect after `gpgconf --kill all`. The
+  Notifier reads its settings when it starts.
 
 ## Safety
 
@@ -180,8 +190,9 @@ go build -ldflags -H=windowsgui -o bin\yktn-notifier.exe ./cmd/yktn-notifier
 ```
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same checks and
-builds on every push. Pushing a version tag (`git tag v0.1.0`, then
-`git push origin v0.1.0`) publishes a release with the zip and its checksums.
+builds on every push. Pushing an annotated version tag (`git tag -a v0.2.0`,
+then `git push origin v0.2.0`) publishes a release with the zip and its
+checksums; the tag's message becomes the release notes.
 The repository uses SHA-256 object IDs, so the workflow fetches it by hand
 rather than with `actions/checkout`.
 

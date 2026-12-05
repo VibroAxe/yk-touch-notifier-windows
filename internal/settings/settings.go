@@ -15,14 +15,17 @@ import (
 	"strings"
 )
 
-// Mode is how the Relay starts the real scdaemon (ADR-0005).
+// Mode is how the Relay starts the real scdaemon (ADR-0005, ADR-0006).
 type Mode string
 
 const (
-	// ModeServer starts scdaemon with --server: no socket, so concurrent
-	// Card Operations queue on the Relay's pipe and every one is seen.
+	// ModeServer starts scdaemon with --server: no socket, so every Card
+	// Operation crosses the Relay, but a gpg-agent client that keeps its
+	// connection open locks every other card user out (ADR-0006).
 	ModeServer Mode = "server"
-	// ModeMultiServer passes --multi-server through unchanged.
+	// ModeMultiServer passes --multi-server through unchanged: GnuPG's own
+	// behaviour, and the default. A Card Operation that starts while another
+	// is under way uses scdaemon's socket and gets no Touch Prompt.
 	ModeMultiServer Mode = "multi-server"
 )
 
@@ -63,7 +66,7 @@ type Settings struct {
 func Defaults() Settings {
 	return Settings{
 		ThresholdMs:     250,
-		ScdaemonMode:    ModeServer,
+		ScdaemonMode:    ModeMultiServer, // ADR-0006
 		RelayLog:        false,
 		PromptPosition:  PositionCentre,
 		PromptColour:    Colour{0x1F, 0x2A, 0x44},                                 // navy

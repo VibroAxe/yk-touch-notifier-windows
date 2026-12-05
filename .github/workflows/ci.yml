@@ -84,4 +84,16 @@ jobs:
           $files = @($zip) + (Get-ChildItem yk-touch-notifier-windows/*.exe | ForEach-Object FullName)
           $sums = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
           $sums | Set-Content -Encoding ascii SHA256SUMS.txt
-          gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --title $env:GITHUB_REF_NAME --generate-notes
+          # The release notes are the annotated tag's message (there is no
+          # checkout here, so it is read through the API); generated notes
+          # if the tag is lightweight or has no message.
+          $repo = $env:GITHUB_REPOSITORY
+          $ref = gh api "repos/$repo/git/ref/tags/$env:GITHUB_REF_NAME" | ConvertFrom-Json
+          $message = if ($ref.object.type -eq 'tag') { (gh api "repos/$repo/git/tags/$($ref.object.sha)" | ConvertFrom-Json).message }
+          if ($message -and $message.Trim()) {
+            [IO.File]::WriteAllText("$PWD/notes.md", $message)
+            gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --notes-file notes.md
+          } else {
+            gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --generate-notes
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

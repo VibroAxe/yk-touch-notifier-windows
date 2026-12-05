@@ -14,7 +14,7 @@ func TestMissingFileGivesDefaults(t *testing.T) {
 
 	want := settings.Settings{
 		ThresholdMs:     250,
-		ScdaemonMode:    settings.ModeServer,
+		ScdaemonMode:    settings.ModeMultiServer,
 		RelayLog:        false,
 		PromptPosition:  settings.PositionCentre,
 		PromptColour:    settings.Colour{R: 0x1F, G: 0x2A, B: 0x44},
@@ -39,7 +39,7 @@ func TestCreateWritesEveryDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`"thresholdMs": 250`, `"scdaemonMode": "server"`, `"relayLog": false`,
+		`"thresholdMs": 250`, `"scdaemonMode": "multi-server"`, `"relayLog": false`,
 		`"promptPosition": "centre"`, `"promptColour": "#1F2A44"`,
 		`"promptHighlightColour": [`, `"#B9DCFF"`, `"#3C82FF"`,
 		`"screenHighlightColour": [`, `"#FF6E00"`, `"#D21900"`,
@@ -85,9 +85,9 @@ func TestFileValues(t *testing.T) {
 	}{
 		{
 			name: "all Relay keys set",
-			json: `{"thresholdMs": 500, "scdaemonMode": "multi-server", "relayLog": true}`,
+			json: `{"thresholdMs": 500, "scdaemonMode": "server", "relayLog": true}`,
 			want: with(func(s *settings.Settings) {
-				s.ThresholdMs, s.ScdaemonMode, s.RelayLog = 500, settings.ModeMultiServer, true
+				s.ThresholdMs, s.ScdaemonMode, s.RelayLog = 500, settings.ModeServer, true
 			}),
 		},
 		{
