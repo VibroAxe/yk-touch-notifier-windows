@@ -52,7 +52,7 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/yktn-relay.exe ./cmd/yktn-relay
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/yktn-notifier.exe ./cmd/yktn-notifier
+          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$version" -o dist/yktn-notifier.exe ./cmd/yktn-notifier
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item install.ps1, uninstall.ps1, install-common.ps1, README.md, LICENSE dist/
           ./dist/yktn-relay.exe --yktn-version

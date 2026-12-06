@@ -10,20 +10,20 @@ else changes.
 
 **Blocked by:** 06, 07
 
-**Status:** ready-for-agent
+**Status:** done (2026-12-06)
 
-- [ ] The Notifier knows its own version (built in, as the Relay's already
+- [x] The Notifier knows its own version (built in, as the Relay's already
       is) and compares it with the latest release's tag.
-- [ ] A newer release produces one prompt per start, naming the new version
+- [x] A newer release produces one prompt per start, naming the new version
       and linking its release notes; an equal or older one produces nothing.
-- [ ] Update downloads the release zip, refuses it unless its SHA-256
+- [x] Update downloads the release zip, refuses it unless its SHA-256
       matches `SHA256SUMS.txt`, and installs it; the new Notifier is running
       afterwards and the Relay is replaced.
-- [ ] "Skip this version" stops prompting until a newer one appears.
-- [ ] A setting turns the check off.
-- [ ] Offline, a GitHub error or a malformed reply: no prompt, no delay to
+- [x] "Skip this version" stops prompting until a newer one appears.
+- [x] A setting turns the check off.
+- [x] Offline, a GitHub error or a malformed reply: no prompt, no delay to
       the Notifier starting, GnuPG unaffected.
-- [ ] The update never runs `gpgconf --kill all` without the user agreeing
+- [x] The update never runs `gpgconf --kill all` without the user agreeing
       to it.
 
 ## Facts found
@@ -70,8 +70,28 @@ else changes.
   installer starts the old one again if it fails after stopping it (fixed in
   ticket 07, 2026-12-06).
 
-## Still to settle when building
+## Settled when building
 
-- How the user hears about a failed silent install: the installer's output
-  could go to a log in the log folder, with the restarted Notifier showing a
-  balloon that points at it.
+- **A failed update** is reported by a tray notification pointing at
+  `update.log` in the log folder, which holds the installer's output. Either
+  the Notifier that started the update sees the installer exit while it is
+  still running, or the old Notifier, restarted by the installer, finds
+  `state.json` naming a version other than its own.
+- **Release notes** are shown shortened in the dialog (a message box has no
+  links); the full notes open from "What's new in vX" in the tray menu.
+- The Notifier is now about 7.7 MB rather than 3.3 MB: Go's HTTPS client.
+
+## Checked
+
+- Unit tests: the update decisions (`internal/update`) and the
+  `checkForUpdates` setting.
+- Against the real v0.3.0 release: GitHub's reply parses, the zip matches
+  `SHA256SUMS.txt` and unpacks to the seven expected files.
+- Live, 2026-12-06: a Notifier built as v0.2.0 offered v0.3.0 from the tray;
+  Update downloaded, checked and installed it, the installer replaced the
+  test Notifier with the installed one, and `update.log` holds its output.
+  The installed v0.3.0 predates the update code, so it left
+  `"updating": "v0.3.0"` in `state.json`; a later version than the one
+  recorded is now treated as nothing to report, not a failure.
+- Not checked live: `"checkForUpdates": false` (covered by the settings
+  tests and a single `if` at start).

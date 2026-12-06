@@ -64,6 +64,9 @@ type Settings struct {
 	// How long the active window must stay the same, in ms, before the Touch
 	// Prompt moves to it; -1 never.
 	PromptFollowAfterMs int
+
+	// Whether the Notifier asks GitHub for a newer release when it starts.
+	CheckForUpdates bool
 }
 
 // Defaults returns the settings used when the file says nothing.
@@ -80,6 +83,7 @@ func Defaults() Settings {
 		PromptHighlightAfterMs: 5000,
 		ScreenHighlightAfterMs: 10000,
 		PromptFollowAfterMs:    1000,
+		CheckForUpdates:        true,
 	}
 }
 
@@ -133,6 +137,10 @@ func Load(path string) Settings {
 	if ms, ok := delay(raw["screenHighlightAfterMs"]); ok {
 		s.ScreenHighlightAfterMs = ms
 	}
+	var check bool
+	if json.Unmarshal(raw["checkForUpdates"], &check) == nil {
+		s.CheckForUpdates = check
+	}
 	return s
 }
 
@@ -161,7 +169,8 @@ func Create(path string) error {
 		fmt.Sprintf(`  "screenHighlightColour": [%q, %q],`, d.ScreenHighlight.Edge, d.ScreenHighlight.Fade),
 		fmt.Sprintf(`  "promptHighlightAfterMs": %d,`, d.PromptHighlightAfterMs),
 		fmt.Sprintf(`  "screenHighlightAfterMs": %d,`, d.ScreenHighlightAfterMs),
-		fmt.Sprintf(`  "promptFollowAfterMs": %d`, d.PromptFollowAfterMs),
+		fmt.Sprintf(`  "promptFollowAfterMs": %d,`, d.PromptFollowAfterMs),
+		fmt.Sprintf(`  "checkForUpdates": %t`, d.CheckForUpdates),
 		"}",
 		"",
 	}

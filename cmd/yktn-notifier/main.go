@@ -4,7 +4,8 @@
 //
 // The Threshold, position, colours and highlight delays come from settings,
 // read at start. A tray icon pauses and resumes Touch Prompts, shows a test
-// prompt, opens the settings file and log folder, and quits.
+// prompt, opens the settings file and log folder, offers a newer release
+// when the start-up check finds one, and quits.
 package main
 
 import (
@@ -100,6 +101,7 @@ func run() error {
 		return err
 	}
 	defer removeTray()
+	startUpdates(cfg.CheckForUpdates)
 	watchForeground()
 
 	msgs := make(chan channel.Message, 64)

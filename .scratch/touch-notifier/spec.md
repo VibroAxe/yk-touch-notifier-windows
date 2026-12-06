@@ -214,6 +214,22 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 65. As a YubiKey user, I want to set how long I must settle before it moves,
     or turn moving off, so that it suits how I work.
 
+### Updates (ticket 10)
+
+66. As a YubiKey user, I want to be told when a newer release is out, so that
+    I get fixes without watching the Releases page.
+67. As a YubiKey user, I want to update from the tray with one approval, so
+    that I do not have to download, unzip and run the installer myself.
+68. As a YubiKey user, I want an update refused unless it matches the
+    release's published checksums, so that only that release is installed.
+69. As a YubiKey user, I want to skip a version, so that I am not asked about
+    it again.
+70. As a YubiKey user, I want to turn the check off, so that the Notifier
+    makes no network requests.
+71. As a YubiKey user, I want a failed update to leave my working Notifier
+    running and tell me where to look, so that I am never left without
+    Touch Prompts.
+
 ## Implementation Decisions
 
 ### Shape
@@ -369,6 +385,30 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   `.json` handler, or Notepad if there is none. The icon is added again if
   Explorer restarts.
 
+### Update check
+
+- Release builds only (a version of the form vX.Y.Z; `dev`, `dev-…` and
+  `git describe` suffixes never check), only at start, only if
+  `checkForUpdates`. One request to GitHub's latest-release API in the
+  background; any failure is silent and nothing waits on it.
+- A newer release that is not the skipped one gives a tray notification and
+  the menu items "Update to vX…" and "What's new in vX" (its release page).
+  The dialog: Yes updates now, No skips that version, Cancel asks again next
+  start; it says GnuPG is restarted.
+- Update downloads the zip and `SHA256SUMS.txt` only from this repository's
+  release download URLs for that tag over HTTPS (redirects only to GitHub's
+  asset hosts), refuses a zip that does not match its SHA-256, unpacks it
+  into `%TEMP%yktn-update-<tag>` (refusing entries that would land outside
+  it, or a zip without `install.ps1`), and runs its `install.ps1 -Yes` as a
+  hidden process with output to `update.log` in the log folder. The installer
+  stops this Notifier and starts the new one.
+- `state.json` in `%LOCALAPPDATA%yk-touch-notifier-windows` remembers the
+  skipped version and the version an update was started for. The next start
+  compares that with its own version and says whether the update worked. If
+  the installer exits while this Notifier is still running, the update did
+  not happen: a notification points at `update.log`. Each start removes
+  `yktn-update-*` folders older than 10 minutes.
+
 ### Settings
 
 - One JSON file in `%APPDATA%\yk-touch-notifier-windows\`, read by both
@@ -385,7 +425,8 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   the Touch Prompt shows; 0 at once, -1 never; anything below -1 or not a
   whole number falls back. `promptFollowAfterMs` (1000): how long another
   window must stay active before the Touch Prompt moves to it; -1 never;
-  same fallback. Read by the Notifier when it starts.
+  same fallback. `checkForUpdates` (true): whether the Notifier asks
+  GitHub for a newer release when it starts. Read by the Notifier when it starts.
 - Missing file, missing keys or invalid values fall back to defaults; the Relay
   never fails because of settings.
 - Changing `scdaemonMode` or `relayLog` takes effect the next time gpg-agent
@@ -427,7 +468,7 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 ## Testing Decisions
 
-- Good tests exercise external behaviour through the two seams below and
+- Good tests exercise external behaviour through the seams below and
   nothing else: what bytes come out, what events are emitted, what the prompt
   is told to do. They never reach into parser or state internals, so either
   can be rewritten without touching the tests.
@@ -448,6 +489,12 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   the Threshold; no show when `ended` arrives first; hide on `ended`;
   Prompt Highlight and Screen Highlight at their delays, at once (0) or never
   (-1), in either order; 60 s safety hide; pause; close button for this operation only; test prompt.
+- **Seam 3: Update decisions** (ticket 10). Go tests, no network: which
+  versions are offered (newer, skipped, development builds); GitHub's reply
+  parsed, and refused when its downloads are not this repository's release
+  URLs over HTTPS; which redirects a download may follow; checksum matching;
+  unpacking that refuses entries outside the folder or a zip without
+  `install.ps1`; the state file; whether an earlier update worked.
 - Small unit tests outside the seams: Event Channel message round-trip;
   argument rewriting per `scdaemonMode`; scdaemon path resolution with
   registry value present, absent and pointing nowhere; settings defaults on

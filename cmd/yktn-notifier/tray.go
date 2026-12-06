@@ -2,8 +2,9 @@ package main
 
 // The Tray: a notification-area icon whose menu pauses and resumes Touch
 // Prompts, shows a test prompt, opens the settings file and the log folder,
-// and quits. It owns a hidden window of its own for the icon's messages, and
-// passes requests to control; it never touches GnuPG.
+// offers a newer release (see updater.go), and quits. It owns a hidden
+// window of its own for the icon's messages, and passes requests to control;
+// it never touches GnuPG itself.
 
 import (
 	"fmt"
@@ -37,6 +38,8 @@ const (
 	menuLogs
 	menuQuit
 	menuNote
+	menuUpdate
+	menuWhatsNew
 )
 
 const trayID = 1
@@ -110,7 +113,15 @@ func trayProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		switch lParam {
 		case wmLButtonUp, wmRButtonUp:
 			trayMenu()
+		case ninBalloonUserClick:
+			onBalloonClick()
 		}
+		return 0
+	case message == wmUpdateAvailable:
+		onUpdateAvailable()
+		return 0
+	case message == wmUpdateFailed:
+		onUpdateFailed()
 		return 0
 	case taskbarCreated != 0 && uintptr(message) == taskbarCreated:
 		notifyIcon(nimAdd)
@@ -125,6 +136,17 @@ func trayMenu() {
 	defer procDestroyMenu.Call(menu)
 	item := func(flags uintptr, id int, text string) {
 		procAppendMenuW.Call(menu, flags, uintptr(id), uintptr(unsafe.Pointer(utf16(text))))
+	}
+	switch {
+	case updating && available != nil:
+		item(mfString|mfGrayed, menuUpdate, "Updating to "+available.Tag+"…")
+		item(mfSeparator, 0, "")
+	case available != nil:
+		item(mfString, menuUpdate, "Update to "+available.Tag+"…")
+		if available.Page != "" {
+			item(mfString, menuWhatsNew, "What's new in "+available.Tag)
+		}
+		item(mfSeparator, 0, "")
 	}
 	if paused {
 		item(mfString, menuPause, "Resume prompts")
@@ -156,6 +178,12 @@ func trayMenu() {
 		notifyIcon(nimModify)
 	case menuTest:
 		ask(requestTest)
+	case menuUpdate:
+		offerUpdate()
+	case menuWhatsNew:
+		if available != nil && available.Page != "" {
+			shellOpen("open", available.Page, "")
+		}
 	case menuSettings:
 		openSettings()
 	case menuLogs:

@@ -24,6 +24,7 @@ func TestMissingFileGivesDefaults(t *testing.T) {
 		PromptHighlightAfterMs: 5000,
 		ScreenHighlightAfterMs: 10000,
 		PromptFollowAfterMs:    1000,
+		CheckForUpdates:        true,
 	}
 	if got != want {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
@@ -46,6 +47,7 @@ func TestCreateWritesEveryDefault(t *testing.T) {
 		`"screenHighlightColour": [`, `"#FF6E00"`, `"#D21900"`,
 		`"promptHighlightAfterMs": 5000`, `"screenHighlightAfterMs": 10000`,
 		`"promptFollowAfterMs": 1000`,
+		`"checkForUpdates": true`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("file lacks %s:\n%s", want, data)
@@ -180,6 +182,16 @@ func TestFileValues(t *testing.T) {
 		{
 			name: "follow delay below -1 or not a whole number falls back",
 			json: `{"promptFollowAfterMs": 0.5}`,
+			want: with(unchanged),
+		},
+		{
+			name: "the update check can be turned off",
+			json: `{"checkForUpdates": false}`,
+			want: with(func(s *settings.Settings) { s.CheckForUpdates = false }),
+		},
+		{
+			name: "a check setting that is not true or false falls back",
+			json: `{"checkForUpdates": "no"}`,
 			want: with(unchanged),
 		},
 		{

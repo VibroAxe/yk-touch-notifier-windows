@@ -19,7 +19,8 @@ FIDO2 and PIV are out of scope.
 > the window you are working in, adding a glow round it after 5 s and round
 > the whole monitor after 10 s, with a close button and settings for its
 > position and colours (tickets 02 to 05). It has a tray icon (ticket 06) and
-> installs per user without administrator rights (ticket 07).
+> installs per user without administrator rights (ticket 07), and offers
+> new releases when it starts (ticket 10).
 
 ## Install
 
@@ -40,6 +41,28 @@ starts the Notifier now and whenever you sign in. Finally, it shows the
 line and restart GnuPG's daemons. Any other `scdaemon-program` line is turned
 into a comment, and uninstall turns it back. Running the installer again
 upgrades in place and never adds a second line.
+
+## Updates
+
+When the Notifier starts, it asks GitHub whether there is a newer release. If
+there is, a notification says so, and the tray menu gains **Update to
+v<version>…** and **What's new in v<version>**. Update asks first: **Yes**
+updates now, **No** skips that version until a newer one comes out, and
+**Cancel** asks again next time.
+
+Updating downloads the release zip from this repository's Releases page,
+refuses it unless it matches its SHA-256 in `SHA256SUMS.txt`, and runs its
+`install.ps1 -Yes` in the background. That replaces both programs, restarts
+GnuPG's daemons (`gpgconf --kill all`, which cancels a card operation in
+progress) and starts the new Notifier. If the update fails, the Notifier you
+had keeps running, and a notification points at `update.log` in the log
+folder.
+
+The check sends GitHub nothing beyond an ordinary request for the latest
+release. Development builds (anything not built from a release tag) never
+check. To turn the check off, set
+`"checkForUpdates": false` (see [Settings](#settings)). Offline or with GitHub
+unavailable, nothing is shown.
 
 From a source checkout, `install.ps1` uses `yktn-relay.exe` and
 `yktn-notifier.exe` if they sit next to it, or the folder given with
@@ -64,6 +87,8 @@ paused; Windows may put it in the overflow until you pin it). Click it for:
 
 - **Pause prompts / Resume prompts:** stops or restarts Touch Prompts. GnuPG
   is not affected either way.
+- **Update to v<version>… / What's new in v<version>:** shown only when a
+  newer release is available; see [Updates](#updates).
 - **Show test prompt:** shows the Touch Prompt for 3 s, even while paused,
   so you can check its position and colours.
 - **Open settings file:** creates the settings file with every default if it
@@ -119,7 +144,8 @@ value uses the default:
   "screenHighlightAfterMs": 10000,
   "promptFollowAfterMs": 1000,
   "scdaemonMode": "multi-server",
-  "relayLog": false
+  "relayLog": false,
+  "checkForUpdates": true
 }
 ```
 
@@ -144,6 +170,8 @@ value uses the default:
     [ADR-0006](docs/adr/0006-multi-server-is-the-default.md).
   - If your settings file was created by v0.1.0, it names `"server"`; change
     it to `"multi-server"`.
+- `checkForUpdates`: `false` stops the Notifier asking GitHub for a newer
+  release when it starts.
 - `scdaemonMode` and `relayLog` take effect after `gpgconf --kill all`. The
   Notifier reads its settings when it starts.
 

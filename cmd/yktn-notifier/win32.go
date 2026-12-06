@@ -131,16 +131,22 @@ const (
 	idcHand  = 32649
 
 	// the Tray
-	wmNull      = 0x0000
-	wmRButtonUp = 0x0205
-	wmTray      = wmApp + 3 // the tray icon's callback message
+	wmNull              = 0x0000
+	wmRButtonUp         = 0x0205
+	wmTray              = wmApp + 3 // the tray icon's callback message
+	wmUpdateAvailable   = wmApp + 4 // the update check found a release
+	wmUpdateFailed      = wmApp + 5 // an update gave up
+	ninBalloonUserClick = 0x0405    // WM_USER + 5, in the callback's lParam
 
-	nimAdd     = 0
-	nimModify  = 1
-	nimDelete  = 2
-	nifMessage = 0x1
-	nifIcon    = 0x2
-	nifTip     = 0x4
+	nimAdd      = 0
+	nimModify   = 1
+	nimDelete   = 2
+	nifMessage  = 0x1
+	nifIcon     = 0x2
+	nifTip      = 0x4
+	nifInfo     = 0x10
+	niifInfo    = 0x1
+	niifWarning = 0x2
 
 	mfString    = 0x0
 	mfGrayed    = 0x1
@@ -155,6 +161,11 @@ const (
 	swShowNormal       = 1
 	mbOK               = 0x0
 	mbIconWarning      = 0x30
+	mbYesNoCancel      = 0x3
+	mbIconInformation  = 0x40
+	mbSetForeground    = 0x10000
+	idYes              = 6
+	idNo               = 7
 
 	// following the active window
 	eventSystemForeground  = 0x0003

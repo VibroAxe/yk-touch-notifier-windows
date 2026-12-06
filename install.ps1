@@ -66,7 +66,7 @@ function Build-Programs {
     try {
         & $go build -trimpath -ldflags "-s -w -X main.version=$version" -o (Join-Path $out $RelayExe) ./cmd/yktn-relay
         if ($LASTEXITCODE -ne 0) { throw 'Building yktn-relay failed.' }
-        & $go build -trimpath -ldflags "-s -w -H=windowsgui" -o (Join-Path $out $NotifierExe) ./cmd/yktn-notifier
+        & $go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$version" -o (Join-Path $out $NotifierExe) ./cmd/yktn-notifier
         if ($LASTEXITCODE -ne 0) { throw 'Building yktn-notifier failed.' }
     } finally { Pop-Location }
     return $out
