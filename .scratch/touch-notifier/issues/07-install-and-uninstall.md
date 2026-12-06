@@ -39,3 +39,9 @@ confirmation, then restarts GnuPG's daemons. Uninstall reverses exactly that.
 - Not yet done: the real install on this machine, then `gpg --clearsign` and
   SSH from WSL after uninstall (the last criterion); and the first CI run and
   tagged release on GitHub.
+- 2026-12-06 fix: the installer now runs the new Relay before stopping or
+  copying anything (on an upgrade, a blocked Relay copied over the working
+  one would have stopped GnuPG), and if anything fails after it has stopped
+  the installed Notifier (for example, declining the GnuPG restart when the
+  Relay is in use) it starts that Notifier again. Sandbox cases D (nothing
+  copied) and E (failed upgrade restarts the Notifier) added; 24 checks pass.

@@ -7,11 +7,12 @@ rights are needed.
 .DESCRIPTION
 1. Finds the two programs: next to this script (a downloaded release), in
    -From, or, in a source checkout without them, builds them with Go.
-2. Stops a running Notifier and copies both programs to
-   %LOCALAPPDATA%\Programs\yk-touch-notifier-windows\.
-3. Runs the Relay once to check Windows allows it (for example, that Smart
-   App Control does not block it). If not, stops here: gpg-agent.conf is not
-   touched.
+2. Runs the new Relay once to check Windows allows it (for example, that
+   Smart App Control does not block it). If not, stops here, having changed
+   nothing.
+3. Stops the installed Notifier and copies both programs to
+   %LOCALAPPDATA%\Programs\yk-touch-notifier-windows\. If that fails, the
+   Notifier is started again.
 4. Starts the Notifier at sign-in (an HKCU Run entry) and starts it now.
 5. Shows the scdaemon-program line for gpg-agent.conf and, if you agree, adds
    it and restarts GnuPG's daemons (gpgconf --kill all). Running install again
@@ -99,39 +100,61 @@ function Stop-Notifiers([switch]$Installed) {
         }
 }
 
-# --- 2. copy
-Stop-Notifiers -Installed # so its file can be replaced
-if (-not (Test-Path $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir | Out-Null }
-foreach ($exe in $RelayExe, $NotifierExe) {
-    $target = Join-Path $InstallDir $exe
+# Runs a Relay once, saying what it said and whether Windows let it run.
+function Test-Relay([string]$Path) {
     try {
-        Copy-Item (Join-Path $source $exe) $target -Force
-    } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
-        # gpg-agent is running the installed Relay
-        if (-not (Confirm-Step "$target is in use by GnuPG. Restart GnuPG's daemons (gpgconf --kill all) to replace it?" -Yes:$Yes)) {
-            throw "Not replaced: $target is in use. Nothing in gpg-agent.conf was changed."
-        }
-        Restart-GnuPG $gpgconf
-        Copy-Item (Join-Path $source $exe) $target -Force
+        $said = & $Path --yktn-version 2>&1 | Out-String
+        return @{ ran = ($LASTEXITCODE -eq 0 -and $said -match '^yktn-relay '); said = $said.Trim() }
+    } catch {
+        return @{ ran = $false; said = $_.Exception.Message }
     }
-    Unblock-File $target # a downloaded copy would otherwise carry the internet mark
+}
+
+# --- 2. check Windows will run the new Relay, before anything is stopped or
+# replaced: on an upgrade gpg-agent already uses the installed Relay, so a
+# blocked one copied over it would stop GnuPG working
+foreach ($exe in $RelayExe, $NotifierExe) { Unblock-File (Join-Path $source $exe) } # drop the internet mark of a download
+$check = Test-Relay (Join-Path $source $RelayExe)
+if (-not $check.ran) {
+    Write-Warning "Windows would not run $(Join-Path $source $RelayExe): $($check.said)"
+    Write-Warning 'If Smart App Control is on, it blocks unsigned programs such as this one.'
+    throw 'Stopped before changing anything, so GnuPG keeps working as before.'
+}
+Write-Host "Relay check passed: $($check.said)"
+
+# --- 3. copy. The installed Notifier is stopped so its file can be replaced;
+# if anything fails from here on, it is started again so prompts carry on.
+$stoppedInstalled = [bool](Get-Process -Name ($NotifierExe -replace '\.exe$') -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and (Test-SamePath $_.Path $notifier) })
+Stop-Notifiers -Installed
+try {
+    if (-not (Test-Path $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir | Out-Null }
+    foreach ($exe in $RelayExe, $NotifierExe) {
+        $target = Join-Path $InstallDir $exe
+        try {
+            Copy-Item (Join-Path $source $exe) $target -Force
+        } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+            # gpg-agent is running the installed Relay
+            if (-not (Confirm-Step "$target is in use by GnuPG. Restart GnuPG's daemons (gpgconf --kill all) to replace it?" -Yes:$Yes)) {
+                throw "Not replaced: $target is in use. Nothing in gpg-agent.conf was changed."
+            }
+            Restart-GnuPG $gpgconf
+            Copy-Item (Join-Path $source $exe) $target -Force
+        }
+        Unblock-File $target
+    }
+    $check = Test-Relay $relay # the copy, to be sure
+    if (-not $check.ran) {
+        throw "Windows would not run $relay`: $($check.said). gpg-agent.conf was not changed."
+    }
+} catch {
+    if ($stoppedInstalled -and (Test-Path $notifier)) {
+        Write-Host 'Starting the Notifier again.'
+        Start-Process -FilePath $notifier
+    }
+    throw
 }
 if ($source -like (Join-Path $env:TEMP "$Product-build-*")) { Remove-Item -Recurse -Force $source }
-
-# --- 3. check Windows will run the Relay
-try {
-    $said = & $relay --yktn-version 2>&1 | Out-String
-    $ran = $LASTEXITCODE -eq 0 -and $said -match '^yktn-relay '
-} catch {
-    $said = $_.Exception.Message
-    $ran = $false
-}
-if (-not $ran) {
-    Write-Warning "Windows would not run $relay`: $($said.Trim())"
-    Write-Warning 'If Smart App Control is on, it blocks unsigned programs such as this one.'
-    throw 'Stopped before changing gpg-agent.conf, so GnuPG keeps working as before. Run uninstall.ps1 to remove the copied files.'
-}
-Write-Host "Relay check passed: $($said.Trim())"
 
 # --- 4. Notifier at sign-in, and now
 if (-not (Test-Path $RunKey)) { New-Item -Path $RunKey -Force | Out-Null }
