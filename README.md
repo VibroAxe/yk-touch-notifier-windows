@@ -117,6 +117,7 @@ value uses the default:
   "screenHighlightColour": ["#FF6E00", "#D21900"],
   "promptHighlightAfterMs": 5000,
   "screenHighlightAfterMs": 10000,
+  "promptFollowAfterMs": 1000,
   "scdaemonMode": "multi-server",
   "relayLog": false
 }
@@ -127,6 +128,10 @@ value uses the default:
 - Highlight colours: one colour, or a pair `[edge, fade]`.
 - Highlight delays: milliseconds after the prompt appears. `0` turns it on at
   once and `-1` turns it off.
+- `promptFollowAfterMs`: if you switch to another window while the prompt is
+  showing, the prompt fades out and back in on that window once it has stayed
+  active this long (milliseconds). The desktop, taskbar, Start menu and Alt+Tab
+  don't count. `-1` keeps the prompt where it first appeared.
 - `scdaemonMode`: `"multi-server"` (the default, GnuPG's normal behaviour)
   or `"server"`.
   - In `"multi-server"` mode, a card operation that starts while another

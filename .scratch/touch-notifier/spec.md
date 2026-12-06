@@ -207,6 +207,12 @@ Installing adds one line to `gpg-agent.conf`; uninstalling removes it.
 62. As a YubiKey user, I want to set when each highlight comes on, or have it
     on from the start, or turn it off, so that the escalation suits how easily
     I miss the prompt.
+63. As a YubiKey user, I want the Touch Prompt to move to the window I switch
+    to while it is showing, so that it stays where I am looking.
+64. As a YubiKey user, I want that move to fade out and back in, after I have
+    settled on the new window, so that it is calm rather than jumpy.
+65. As a YubiKey user, I want to set how long I must settle before it moves,
+    or turn moving off, so that it suits how I work.
 
 ## Implementation Decisions
 
@@ -344,6 +350,16 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   of the monitor, deep orange fading to red, pulsing once a second. Both are
   separate click-through, no-activate windows with per-pixel alpha, fade in
   and sit below the Touch Prompt; the Touch Prompt never pulses.
+- Following the active window (ticket 09): when another window becomes
+  active while the Touch Prompt shows and stays active for
+  `promptFollowAfterMs`, the Touch Prompt fades out (120 ms), moves to that
+  window by the same placement rules, and fades in (180 ms), never taking
+  focus. Only a visible, non-minimised window of another program that is not
+  a tool window counts; the desktop, taskbar, Start and other shell flyouts,
+  Alt+Tab, menus and the tray overflow leave it where it is. Nothing happens
+  if the new place is the same. The Prompt Highlight fades with it and comes
+  back round it; the Screen Highlight moves only if the monitor changes.
+  Moving or resizing the active window does not move the Touch Prompt.
 - Tray icon with: Pause prompts / Resume prompts, Show test prompt, Open
   settings file, Open log folder, Quit. The icon is drawn at run time: the
   fingerprint glyph in white on a disc of the prompt colour, grey while
@@ -367,7 +383,9 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
   surrounds, to the second). `promptHighlightAfterMs` (5000) and
   `screenHighlightAfterMs` (10000): when each highlight comes on, in ms after
   the Touch Prompt shows; 0 at once, -1 never; anything below -1 or not a
-  whole number falls back. Read by the Notifier when it starts.
+  whole number falls back. `promptFollowAfterMs` (1000): how long another
+  window must stay active before the Touch Prompt moves to it; -1 never;
+  same fallback. Read by the Notifier when it starts.
 - Missing file, missing keys or invalid values fall back to defaults; the Relay
   never fails because of settings.
 - Changing `scdaemonMode` or `relayLog` takes effect the next time gpg-agent

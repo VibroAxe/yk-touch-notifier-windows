@@ -100,6 +100,7 @@ func run() error {
 		return err
 	}
 	defer removeTray()
+	watchForeground()
 
 	msgs := make(chan channel.Message, 64)
 	go channel.Serve(l, func(m channel.Message) {
@@ -215,6 +216,7 @@ var (
 
 func useSettings(cfg settings.Settings) {
 	position = cfg.PromptPosition
+	followAfter = cfg.PromptFollowAfterMs
 	fill = rgb(cfg.PromptColour.R, cfg.PromptColour.G, cfg.PromptColour.B)
 	promptGlow.colours(cfg.PromptHighlight)
 	screenGlow.colours(cfg.ScreenHighlight)
@@ -268,16 +270,28 @@ func createWindows() (uintptr, error) {
 
 func scaled(n int) int32 { return int32(math.Round(float64(n) * scale)) }
 
-// place puts the Touch Prompt in the middle (or upper third) of the
-// foreground window, or of its monitor if there is no suitable window, at that
-// monitor's scaling.
+// place puts the Touch Prompt on the foreground window, or on the primary
+// monitor if there is no suitable window.
 func place() {
 	fg, _, _ := procGetForegroundWindow.Call()
 	shell, _, _ := procGetShellWindow.Call()
 	if iconic, _, _ := procIsIconic.Call(fg); fg == shell || iconic != 0 || fg == promptHwnd {
 		fg = 0
 	}
+	apply(target(fg))
+}
 
+// placement is where the Touch Prompt goes, in screen pixels, with the
+// monitor it is on and that monitor's scaling.
+type placement struct {
+	box, monitor rect
+	scale        float64
+}
+
+// target works out where the Touch Prompt goes for window fg: its middle (or
+// upper third), kept within its monitor's work area. With fg 0, the middle of
+// the primary monitor's work area.
+func target(fg uintptr) placement {
 	var mon uintptr
 	if fg != 0 {
 		mon, _, _ = procMonitorFromWindow.Call(fg, monitorDefaultToNearest)
@@ -287,14 +301,13 @@ func place() {
 	mi := monitorInfo{}
 	mi.size = uint32(unsafe.Sizeof(mi))
 	procGetMonitorInfoW.Call(mon, uintptr(unsafe.Pointer(&mi)))
-	monitor = mi.monitor
 
 	var dx, dy uint32
-	scale = 1
+	s := 1.0
 	if r, _, _ := procGetDpiForMonitor.Call(mon, mdtEffectiveDpi, uintptr(unsafe.Pointer(&dx)), uintptr(unsafe.Pointer(&dy))); r == 0 && dx > 0 {
-		scale = float64(dx) / 96
+		s = float64(dx) / 96
 	}
-	w, h := scaled(promptWidth), scaled(promptHeight)
+	w, h := int32(math.Round(promptWidth*s)), int32(math.Round(promptHeight*s))
 
 	area := mi.work
 	if fg != 0 {
@@ -312,8 +325,13 @@ func place() {
 		down = (area.height() - h) / 3
 	}
 	y := clamp(area.top+down, mi.work.top, mi.work.bottom-h)
-	box = rect{x, y, x + w, y + h}
+	return placement{rect{x, y, x + w, y + h}, mi.monitor, s}
+}
 
+// apply moves the Touch Prompt and its close button to p and shows them.
+func apply(p placement) {
+	box, monitor, scale = p.box, p.monitor, p.scale
+	x, y, w, h := box.left, box.top, box.width(), box.height()
 	rgn, _, _ := procCreateRoundRectRgn.Call(0, 0, uintptr(w+1), uintptr(h+1), uintptr(2*scaled(promptRadius)), uintptr(2*scaled(promptRadius)))
 	procSetWindowRgn.Call(promptHwnd, rgn, 1) // the window owns rgn from here
 	procSetWindowPos.Call(promptHwnd, hwndTopmost, uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpNoActivate|swpShowWindow)
@@ -322,6 +340,7 @@ func place() {
 	cx, cy := box.right-scaled(closeMargin)-cs, box.top+scaled(closeMargin)
 	procSetWindowPos.Call(closeHwnd, hwndTopmost, uintptr(cx), uintptr(cy), uintptr(cs), uintptr(cs), swpNoActivate|swpShowWindow)
 	procInvalidateRect.Call(closeHwnd, 0, 1)
+	procInvalidateRect.Call(promptHwnd, 0, 1)
 }
 
 func clamp(v, lo, hi int32) int32 { return max(lo, min(v, hi)) }
@@ -343,13 +362,19 @@ func show(kind session.Kind, lit uintptr) {
 	if lit != 0 {
 		procSetTimer.Call(promptHwnd, timerPulse, pulseMillis, 0)
 	}
-	// stacking, bottom to top: Screen Highlight, Prompt Highlight, Touch Prompt, close button
+	restack()
+}
+
+// restack orders the windows, bottom to top: Screen Highlight, Prompt
+// Highlight, Touch Prompt, close button.
+func restack() {
 	for _, h := range []uintptr{promptGlow.hwnd, promptHwnd, closeHwnd} {
 		procSetWindowPos.Call(h, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)
 	}
 }
 
 func hide() {
+	stopFollowing()
 	procKillTimer.Call(promptHwnd, timerPulse)
 	procShowWindow.Call(promptHwnd, swHide)
 	procShowWindow.Call(closeHwnd, swHide)
@@ -379,6 +404,14 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case wmTimer:
+		switch wParam {
+		case timerFollow:
+			follow()
+			return 0
+		case timerFade:
+			fadeStep()
+			return 0
+		}
 		promptGlow.pulse()
 		screenGlow.pulse()
 		return 0

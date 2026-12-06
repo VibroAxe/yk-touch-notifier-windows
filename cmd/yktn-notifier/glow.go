@@ -24,6 +24,7 @@ type glow struct {
 	memDC, bmp uintptr
 	on         bool
 	since      time.Time
+	out        float64 // how far faded out for a move: 0 not at all, 1 invisible
 }
 
 // Colours come from settings at start (useSettings).
@@ -80,7 +81,7 @@ func (g *glow) pulse() {
 		return
 	}
 	t := time.Since(g.since).Seconds()
-	a := (0.625 + 0.375*math.Cos(2*math.Pi*t/g.period)) * math.Min(1, t/0.5)
+	a := (0.625 + 0.375*math.Cos(2*math.Pi*t/g.period)) * math.Min(1, t/0.5) * (1 - g.out)
 	bf := blendFunction{alpha: byte(255 * a), format: acSrcAlpha}
 	procUpdateLayeredWindow.Call(g.hwnd, 0, 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(&bf)), ulwAlpha)
 }

@@ -60,6 +60,10 @@ type Settings struct {
 	// 0 at once, -1 never.
 	PromptHighlightAfterMs int
 	ScreenHighlightAfterMs int
+
+	// How long the active window must stay the same, in ms, before the Touch
+	// Prompt moves to it; -1 never.
+	PromptFollowAfterMs int
 }
 
 // Defaults returns the settings used when the file says nothing.
@@ -75,6 +79,7 @@ func Defaults() Settings {
 
 		PromptHighlightAfterMs: 5000,
 		ScreenHighlightAfterMs: 10000,
+		PromptFollowAfterMs:    1000,
 	}
 }
 
@@ -122,6 +127,9 @@ func Load(path string) Settings {
 	if ms, ok := delay(raw["promptHighlightAfterMs"]); ok {
 		s.PromptHighlightAfterMs = ms
 	}
+	if ms, ok := delay(raw["promptFollowAfterMs"]); ok {
+		s.PromptFollowAfterMs = ms
+	}
 	if ms, ok := delay(raw["screenHighlightAfterMs"]); ok {
 		s.ScreenHighlightAfterMs = ms
 	}
@@ -152,7 +160,8 @@ func Create(path string) error {
 		fmt.Sprintf(`  "promptHighlightColour": [%q, %q],`, d.PromptHighlight.Edge, d.PromptHighlight.Fade),
 		fmt.Sprintf(`  "screenHighlightColour": [%q, %q],`, d.ScreenHighlight.Edge, d.ScreenHighlight.Fade),
 		fmt.Sprintf(`  "promptHighlightAfterMs": %d,`, d.PromptHighlightAfterMs),
-		fmt.Sprintf(`  "screenHighlightAfterMs": %d`, d.ScreenHighlightAfterMs),
+		fmt.Sprintf(`  "screenHighlightAfterMs": %d,`, d.ScreenHighlightAfterMs),
+		fmt.Sprintf(`  "promptFollowAfterMs": %d`, d.PromptFollowAfterMs),
 		"}",
 		"",
 	}
@@ -166,7 +175,7 @@ func Create(path string) error {
 // String writes c as "#RRGGBB".
 func (c Colour) String() string { return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B) }
 
-// delay decodes a highlight delay: whole milliseconds, or -1 for never.
+// delay decodes a delay: whole milliseconds, or -1 for never.
 func delay(raw json.RawMessage) (int, bool) {
 	var ms int
 	if json.Unmarshal(raw, &ms) != nil || ms < -1 {

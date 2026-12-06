@@ -24,7 +24,13 @@ var (
 	procCreateBitmap           = gdi32.NewProc("CreateBitmap")
 	procShellNotifyIconW       = shell32.NewProc("Shell_NotifyIconW")
 	procShellExecuteW          = shell32.NewProc("ShellExecuteW")
-	procAssocQueryStringW      = windows.NewLazySystemDLL("shlwapi.dll").NewProc("AssocQueryStringW")
+
+	procSetWinEventHook          = user32.NewProc("SetWinEventHook")
+	procIsWindowVisible          = user32.NewProc("IsWindowVisible")
+	procGetWindowThreadProcessId = user32.NewProc("GetWindowThreadProcessId")
+	procGetWindowLongPtrW        = user32.NewProc("GetWindowLongPtrW")
+	procGetClassNameW            = user32.NewProc("GetClassNameW")
+	procAssocQueryStringW        = windows.NewLazySystemDLL("shlwapi.dll").NewProc("AssocQueryStringW")
 
 	procRegisterClassExW              = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW               = user32.NewProc("CreateWindowExW")
@@ -150,6 +156,12 @@ const (
 	mbOK               = 0x0
 	mbIconWarning      = 0x30
 
+	// following the active window
+	eventSystemForeground  = 0x0003
+	wineventOutOfContext   = 0x0000
+	wineventSkipOwnProcess = 0x0002
+	dwmwaCloaked           = 14
+
 	assocfInitIgnoreUnknown = 0x400 // no "Pick an application" stand-in
 	assocstrExecutable      = 2
 )
@@ -179,7 +191,8 @@ type iconInfo struct {
 }
 
 var (
-	hwndTopmost = ^uintptr(0) // (HWND)-1
+	hwndTopmost = ^uintptr(0)  // (HWND)-1
+	gwlExStyle  = ^uintptr(19) // GWL_EXSTYLE, -20
 	// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 	dpiPerMonitorAwareV2 = ^uintptr(3) // (HANDLE)-4
 )

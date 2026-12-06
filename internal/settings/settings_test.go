@@ -23,6 +23,7 @@ func TestMissingFileGivesDefaults(t *testing.T) {
 
 		PromptHighlightAfterMs: 5000,
 		ScreenHighlightAfterMs: 10000,
+		PromptFollowAfterMs:    1000,
 	}
 	if got != want {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
@@ -44,6 +45,7 @@ func TestCreateWritesEveryDefault(t *testing.T) {
 		`"promptHighlightColour": [`, `"#B9DCFF"`, `"#3C82FF"`,
 		`"screenHighlightColour": [`, `"#FF6E00"`, `"#D21900"`,
 		`"promptHighlightAfterMs": 5000`, `"screenHighlightAfterMs": 10000`,
+		`"promptFollowAfterMs": 1000`,
 	} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("file lacks %s:\n%s", want, data)
@@ -168,6 +170,16 @@ func TestFileValues(t *testing.T) {
 		{
 			name: "highlight delays below -1 or not whole numbers fall back",
 			json: `{"promptHighlightAfterMs": -2, "screenHighlightAfterMs": 2.5}`,
+			want: with(unchanged),
+		},
+		{
+			name: "follow delay: whole milliseconds, -1 is off",
+			json: `{"promptFollowAfterMs": -1}`,
+			want: with(func(s *settings.Settings) { s.PromptFollowAfterMs = -1 }),
+		},
+		{
+			name: "follow delay below -1 or not a whole number falls back",
+			json: `{"promptFollowAfterMs": 0.5}`,
 			want: with(unchanged),
 		},
 		{
