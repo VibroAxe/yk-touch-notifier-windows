@@ -6,10 +6,12 @@ gpg-agent connection open.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human (default changed in v0.2.0; live check below still to do)
+**Status:** done (2026-12-06: the card lockout is fixed; the gpg-agent SSH pipe limit is tracked in issue 11)
 
 - [ ] With one SSH session sitting at a password prompt, `git push` over SSH,
-      `ssh-add -l` and `gpg --card-status` still work.
+      `ssh-add -l` and `gpg --card-status` still work. (`gpg --card-status`
+      does; the SSH ones do not, for a reason outside the Relay: see the live
+      check.)
 - [x] Concurrent Card Operations still get a Touch Prompt, or the loss is a
       deliberate, documented choice.
 - [x] ADR-0005 is amended or superseded.
@@ -55,3 +57,27 @@ ADR-0005 is marked superseded. The loss of a Touch Prompt for a concurrent
 Card Operation is documented in the README and the ADR. Still to do: repeat
 the lingering-`ssh` case live with v0.2.0 installed and `scdaemonMode`
 `"multi-server"`, and tick the first box.
+
+## Live check (2026-12-06, v0.4.0 installed, `scdaemonMode` `"multi-server"`)
+
+`ssh vibs@portal` was left at a password prompt after the server refused the
+card key. Meanwhile:
+
+- `gpg-connect-agent "SCD GETINFO version"` answered `2.5.18` (in server
+  mode it was `No SmartCard daemon`), `SCD SERIALNO openpgp` answered at once,
+  and `gpg --card-status` took 0.2 s. **The card lockout is fixed.**
+- `ssh-add -l` hung, and finished the moment the ssh session was quit
+  (14:10:22), listing both card keys. `git push` over SSH goes through the
+  same pipe.
+
+The second lockout is in gpg-agent, not the card path: with
+`enable-win32-openssh-support`, gpg-agent serves `\.\pipe\openssh-ssh-agent`
+itself, and it appears to serve that pipe to one client at a time. An ssh
+session keeps its agent connection open while it waits at a password prompt,
+so every other Win32-OpenSSH agent user waits behind it, whatever
+`scdaemonMode` is. GnuPG's own commands (its main socket) are unaffected. The
+Relay can't see or change that pipe.
+
+Closed: the card lockout this ticket is about is fixed. The SSH pipe limit
+is tracked separately in
+[11-gpg-agent-ssh-pipe-serves-one-client.md](11-gpg-agent-ssh-pipe-serves-one-client.md).
