@@ -195,9 +195,18 @@ go build -ldflags -H=windowsgui -o bin\yktn-notifier.exe ./cmd/yktn-notifier
 ```
 
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same checks and
-builds on every push. Pushing an annotated version tag (`git tag -a v0.2.0`,
-then `git push origin v0.2.0`) publishes a release with the zip and its
-checksums; the tag's message becomes the release notes.
+builds on every push. Pushing an annotated version tag publishes a release
+with the zip and its checksums; the tag's message becomes the release notes.
+Create the tag with `--cleanup=verbatim`, or git drops every line starting
+with `#` as a comment, Markdown headings included:
+
+```powershell
+git tag -a --cleanup=verbatim v1.2.3
+```
+```powershell
+git push origin v1.2.3
+```
+
 The repository uses SHA-256 object IDs, so the workflow fetches it by hand
 rather than with `actions/checkout`.
 
