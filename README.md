@@ -162,7 +162,10 @@ value uses the default:
   or `"server"`.
   - In `"multi-server"` mode, a card operation that starts while another
     program is still using the card gets no Touch Prompt. A single operation,
-    the usual case, always gets one.
+    the usual case, always gets one. A program counts as using the card for
+    as long as it stays connected, even when idle: a `gpg --card-edit`
+    session left open, Kleopatra's smartcard view, or an `ssh` session left
+    at a password prompt. If prompts stop appearing, close those first.
   - `"server"` mode prompts for every operation. The catch: a program that
     has used the card but stays connected locks every other program out of
     it until it closes. An `ssh` session left at a password prompt is enough.
