@@ -98,9 +98,10 @@ the timer must then run straight from the command.
   10:25:59) but **no `PKSIGN` for it ever crossed the Relay**. gpg-agent sent
   that second session to scdaemon's own socket (`%LOCALAPPDATA%\gnupg\S.scdaemon`),
   which the Relay cannot see.
-- **Decrypt:** not testable yet. The card's encryption key
-  (`F995 0810 … 57AD C7A5`) has no matching public subkey in the local
-  keyring, so nothing can be encrypted to it.
+- **Decrypt:** not testable at the time. The card's encryption key
+  (`F995 0810 … 57AD C7A5`) had no matching public subkey in the local
+  keyring, so nothing could be encrypted to it. Confirmed later through the
+  Relay with a new key (issue 01, 2026-12-06).
 
 ## Follow-up: --server removes the bypass (2026-12-04, 10:28)
 
@@ -126,8 +127,8 @@ Both signatures succeeded and both crossed the Relay. Recorded as ADR-0005.
 ## Not yet proven / open risks
 
 - ~~Socket bypass~~: confirmed, then resolved with `--server` (ADR-0005).
-- `PKDECRYPT` (decrypt) not exercised: needs the card's encryption subkey in
-  the local keyring first.
+- ~~`PKDECRYPT` (decrypt) not exercised~~: confirmed through the Relay with a
+  new key whose encryption subkey is in the keyring (issue 01).
 - ~~PIN already cached~~: exercised (`INQUIRE PINCACHE_GET`).
 - ~~Win32-OpenSSH path~~: exercised, same shape as WSL.
 - **Smart App Control:** the unsigned build is blocked while SAC is enforcing

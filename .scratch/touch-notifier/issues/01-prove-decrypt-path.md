@@ -1,6 +1,6 @@
 # Prove the Decrypt path through the Relay
 
-Status: ready-for-human
+Status: done (2026-12-06)
 Type: research
 
 ## Question
@@ -24,3 +24,16 @@ expected to pass, but it has not been seen.
    says "decrypt".
 
 Not blocking any other work.
+
+## Answer (2026-12-06)
+
+Yes. After a new NIST P-384 key was generated on the card (its encryption
+subkey now attached to the public key), a short text encrypted to that
+subkey decrypted through the installed v0.4.0 Relay: gpg exited 0 in about
+4 s, the output matched the input, and the Touch Prompt said "to decrypt",
+so the Relay recognised the `PKDECRYPT` Touch Wait.
+
+The Relay log was off, so the exact Assuan sequence was not captured; the
+Touch Prompt's kind can only come from `PKDECRYPT`, which settles the
+question. ECDH on P-384 needed nothing new: the Relay reads keywords, not
+algorithms.

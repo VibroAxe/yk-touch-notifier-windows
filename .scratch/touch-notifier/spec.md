@@ -521,8 +521,8 @@ unchanged. The Notifier's Threshold absorbs the few milliseconds between
 
 ## Further Notes
 
-- The Decrypt path has not yet been seen through a Relay; it is tracked as
-  `issues/01-prove-decrypt-path.md` and is not blocking.
+- The Decrypt path was confirmed through the Relay on 2026-12-06 with a NIST
+  P-384 key: the Touch Prompt said "to decrypt" (`issues/01-prove-decrypt-path.md`).
 - In `"server"` mode a queued operation makes gpg-agent show "insert the
   smartcard with serial …" (ADR-0005), and a client that stays connected
   locks every other card user out; hence the `"multi-server"` default
