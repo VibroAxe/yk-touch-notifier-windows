@@ -50,12 +50,30 @@ jobs:
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0, 12))" }
           New-Item -ItemType Directory dist | Out-Null
+          # Windows version resource (product name and version), which code
+          # signing requires to match on every exe. The numeric form is
+          # 1.2.3.0 for a release tag and 0.0.0.0 for anything else.
+          $numeric = if ($version -match '^v(\d+)\.(\d+)\.(\d+)$') { "$($Matches[1]).$($Matches[2]).$($Matches[3]).0" } else { '0.0.0.0' }
+          $descriptions = @{ 'yktn-relay' = 'YubiKey Touch Notifier Relay'; 'yktn-notifier' = 'YubiKey Touch Notifier' }
+          foreach ($cmd in $descriptions.Keys) {
+            go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --manifest none --out "cmd/$cmd/rsrc" `
+              --product-name yk-touch-notifier-windows --product-version $numeric --file-version $numeric `
+              --file-description $descriptions[$cmd] --original-filename "$cmd.exe" --copyright 'Copyright (c) 2026 James Kinsman'
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
           go build -trimpath -ldflags "-s -w -X main.version=$version" -o dist/yktn-relay.exe ./cmd/yktn-relay
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$version" -o dist/yktn-notifier.exe ./cmd/yktn-notifier
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item install.ps1, uninstall.ps1, install-common.ps1, README.md, LICENSE dist/
           ./dist/yktn-relay.exe --yktn-version
+          foreach ($cmd in $descriptions.Keys) {
+            $info = (Get-Item "dist/$cmd.exe").VersionInfo
+            "$cmd.exe: $($info.ProductName) $($info.ProductVersion) (file $($info.FileVersion))"
+            if ($info.ProductName -ne 'yk-touch-notifier-windows' -or $info.ProductVersion -ne $numeric) {
+              "$cmd.exe is missing its version resource"; exit 1
+            }
+          }
 
       - uses: actions/upload-artifact@v4
         with:

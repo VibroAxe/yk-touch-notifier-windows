@@ -27,6 +27,8 @@ FIDO2 and PIV are out of scope.
 1. Download `yk-touch-notifier-windows-<version>.zip` from
    [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases)
    and unzip it. `SHA256SUMS.txt` on the same page lets you check the download.
+   See the [Code signing policy](#code-signing-policy) for how releases are
+   signed.
 2. In the unzipped folder, run:
 
    ```powershell
@@ -197,8 +199,9 @@ value uses the default:
 - Windows 10 or 11, x64
 - GnuPG for Windows (Gpg4win), tested with 2.5.18
 - A YubiKey with the OpenPGP applet and touch enabled (`ykman openpgp keys set-touch`)
-- Unsigned builds will not run while **Smart App Control** is enforcing. Code
-  signing is still an open decision.
+- Unsigned builds will not run while **Smart App Control** is enforcing.
+  Releases are to be signed through SignPath; see
+  [Code signing policy](#code-signing-policy).
 
 ## Documentation
 
@@ -241,9 +244,48 @@ git push origin v1.2.3
 The repository uses SHA-256 object IDs, so the workflow fetches it by hand
 rather than with `actions/checkout`.
 
+CI gives both exes a Windows version resource (product name
+`yk-touch-notifier-windows`, version `1.2.3.0` from tag `v1.2.3`) with
+[go-winres](https://github.com/tc-hib/go-winres), and fails the build if it
+is missing; code signing requires it. Local builds go without it, which
+only affects what Explorer shows under **Properties > Details**.
+
 The throwaway C# prototype that proved the approach (`scdproxy.cs`) has been
 removed; it remains in the git history, and its findings are in
 [.scratch/touch-notifier/prototype-scd-proxy.md](.scratch/touch-notifier/prototype-scd-proxy.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io),
+certificate by [SignPath Foundation](https://signpath.org).
+
+This applies from the first signed release; earlier releases are unsigned.
+Signed releases contain `yktn-relay.exe` and `yktn-notifier.exe`, built
+from this repository's source by GitHub Actions
+([ci.yml](.github/workflows/ci.yml)) on GitHub-hosted runners, and signed
+only after the release has been approved by hand. Nothing from another
+project is signed under this policy.
+
+Team roles:
+
+- Committers and reviewers: [VibroAxe](https://github.com/VibroAxe)
+- Approvers: [VibroAxe](https://github.com/VibroAxe)
+
+### Privacy
+
+- **Update check:** when the Notifier starts, a release build sends one
+  ordinary HTTPS request to the GitHub API for this repository's latest
+  release (see [Updates](#updates)). It sends nothing about you, your keys or
+  your use of GnuPG. GitHub's own
+  [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
+  covers that request. Set `"checkForUpdates": false` in
+  [Settings](#settings) to turn it off. Development builds never check.
+- **Updating:** downloads the release zip and `SHA256SUMS.txt` from this
+  repository's Releases page, and only when you choose **Update**.
+- **Everything else stays on your PC.** The Relay talks only to gpg-agent,
+  scdaemon and the Notifier on your own machine, never reads PINs or data
+  (see [Safety](#safety)), and its optional log (`relayLog`) is written to a
+  local folder and never sent anywhere.
 
 ## Licence
 
