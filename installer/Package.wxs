@@ -54,10 +54,18 @@
         <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run"
                        Name="yk-touch-notifier-windows" Type="string"
                        Value="&quot;[#NotifierExe]&quot;" />
+        <!-- A Start menu shortcut, to start the Notifier again after Quit
+             (here, not in a component of its own, to satisfy ICE69). -->
+        <Shortcut Id="NotifierShortcut" Directory="ProgramMenuFolder"
+                  Name="YubiKey Touch Notifier"
+                  Description="Shows a prompt when your YubiKey is waiting to be touched"
+                  Target="[#NotifierExe]" WorkingDirectory="INSTALLFOLDER" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
       </Component>
     </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
 
     <Feature Id="Main">
       <ComponentGroupRef Id="Programs" />

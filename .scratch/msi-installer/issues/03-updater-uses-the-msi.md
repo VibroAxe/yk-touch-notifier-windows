@@ -1,6 +1,6 @@
 # 03: The tray updater downloads and runs the MSI
 
-Status: ready-for-human (live check after v1.1.0 is released)
+Status: done (2026-12-09)
 
 Blocked by: 02
 
@@ -26,3 +26,5 @@ Blocked by: 02
 - Still to check live, once v1.1.0 is on GitHub: install a build of this
   code numbered v1.0.98, accept the tray's offer of v1.1.0, and see the
   "Updated" balloon, the new Notifier and `update-msiexec.log`.
+- 2026-12-09: live. v1.1.0 offered v1.1.1 from the tray; accepting it
+  downloaded and ran the MSI, and v1.1.1 came up as expected.

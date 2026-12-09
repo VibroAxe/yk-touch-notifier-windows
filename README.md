@@ -33,7 +33,8 @@ FIDO2 and PIV are out of scope.
 
 The MSI puts both programs in
 `%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\`, starts the Notifier now
-and whenever you sign in, and lists **YubiKey Touch Notifier** in
+and whenever you sign in, adds a **YubiKey Touch Notifier** shortcut to the
+Start menu (to start it again after **Quit**), and lists it in
 **Settings > Apps**. Installing a newer MSI over it upgrades in place.
 
 GnuPG has to be told to use the Relay. The last page of the installer has a
@@ -118,7 +119,7 @@ paused; Windows may put it in the overflow until you pin it). Click it for:
 - **Open log folder:** where the Relay's diagnostic log goes when `relayLog`
   is on.
 - **Quit:** stops the Notifier. GnuPG carries on; the Notifier starts again
-  when you next sign in.
+  when you next sign in, or from its Start menu shortcut.
 
 ## How it works
 
