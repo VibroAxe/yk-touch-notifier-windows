@@ -1,8 +1,6 @@
 package update_test
 
 import (
-	"archive/zip"
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +40,14 @@ func TestOffer(t *testing.T) {
 
 const download = "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/download/"
 
-func releaseJSON(tag, zipURL, sumsURL string) string {
+// releaseJSON is GitHub's reply about a release carrying the MSI, the zip
+// kept for older updaters, and the checksums. An empty msiURL leaves the
+// MSI out, as in releases before v1.1.0.
+func releaseJSON(tag, msiURL, sumsURL string) string {
+	msi := ""
+	if msiURL != "" {
+		msi = `{"name": "yk-touch-notifier-windows-` + tag + `.msi", "browser_download_url": "` + msiURL + `"},`
+	}
 	return `{
   "tag_name": "` + tag + `",
   "html_url": "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/tag/` + tag + `",
@@ -50,25 +55,26 @@ func releaseJSON(tag, zipURL, sumsURL string) string {
   "prerelease": false,
   "body": "## What's new\r\n\r\n- Things",
   "assets": [
+    ` + msi + `
     {"name": "SHA256SUMS.txt", "browser_download_url": "` + sumsURL + `"},
-    {"name": "yk-touch-notifier-windows-` + tag + `.zip", "browser_download_url": "` + zipURL + `"}
+    {"name": "yk-touch-notifier-windows-` + tag + `.zip", "browser_download_url": "` + download + tag + `/yk-touch-notifier-windows-` + tag + `.zip"}
   ]
 }`
 }
 
 func TestParseRelease(t *testing.T) {
-	r, err := update.ParseRelease([]byte(releaseJSON("v0.4.0",
-		download+"v0.4.0/yk-touch-notifier-windows-v0.4.0.zip", download+"v0.4.0/SHA256SUMS.txt")))
+	r, err := update.ParseRelease([]byte(releaseJSON("v1.1.0",
+		download+"v1.1.0/yk-touch-notifier-windows-v1.1.0.msi", download+"v1.1.0/SHA256SUMS.txt")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := update.Release{
-		Tag:     "v0.4.0",
-		Page:    "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/tag/v0.4.0",
+		Tag:     "v1.1.0",
+		Page:    "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/tag/v1.1.0",
 		Notes:   "## What's new\r\n\r\n- Things",
-		ZipName: "yk-touch-notifier-windows-v0.4.0.zip",
-		ZipURL:  download + "v0.4.0/yk-touch-notifier-windows-v0.4.0.zip",
-		SumsURL: download + "v0.4.0/SHA256SUMS.txt",
+		MsiName: "yk-touch-notifier-windows-v1.1.0.msi",
+		MsiURL:  download + "v1.1.0/yk-touch-notifier-windows-v1.1.0.msi",
+		SumsURL: download + "v1.1.0/SHA256SUMS.txt",
 	}
 	if r != want {
 		t.Fatalf("got %+v\nwant %+v", r, want)
@@ -76,17 +82,18 @@ func TestParseRelease(t *testing.T) {
 }
 
 func TestParseReleaseRefuses(t *testing.T) {
-	zip := download + "v0.4.0/yk-touch-notifier-windows-v0.4.0.zip"
-	sums := download + "v0.4.0/SHA256SUMS.txt"
+	msi := download + "v1.1.0/yk-touch-notifier-windows-v1.1.0.msi"
+	sums := download + "v1.1.0/SHA256SUMS.txt"
 	cases := map[string]string{
-		"malformed JSON":              `{"tag_name": "v0.4.0",`,
-		"no assets":                   `{"tag_name": "v0.4.0", "html_url": "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/tag/v0.4.0"}`,
-		"a zip from another site":     releaseJSON("v0.4.0", "https://example.com/yk-touch-notifier-windows-v0.4.0.zip", sums),
-		"sums from another repo":      releaseJSON("v0.4.0", zip, "https://github.com/someone-else/yk-touch-notifier-windows/releases/download/v0.4.0/SHA256SUMS.txt"),
-		"plain HTTP":                  releaseJSON("v0.4.0", "http://github.com/VibroAxe/yk-touch-notifier-windows/releases/download/v0.4.0/yk-touch-notifier-windows-v0.4.0.zip", sums),
-		"a lookalike host":            releaseJSON("v0.4.0", "https://github.com.example.net/VibroAxe/yk-touch-notifier-windows/releases/download/v0.4.0/yk-touch-notifier-windows-v0.4.0.zip", sums),
-		"a path that climbs out":      releaseJSON("v0.4.0", download+"../../../../x/y.zip", sums),
-		"a tag that is not a version": releaseJSON("nightly", zip, sums),
+		"malformed JSON":              `{"tag_name": "v1.1.0",`,
+		"no assets":                   `{"tag_name": "v1.1.0", "html_url": "https://github.com/VibroAxe/yk-touch-notifier-windows/releases/tag/v1.1.0"}`,
+		"a release with only the zip": releaseJSON("v1.1.0", "", sums),
+		"an MSI from another site":    releaseJSON("v1.1.0", "https://example.com/yk-touch-notifier-windows-v1.1.0.msi", sums),
+		"sums from another repo":      releaseJSON("v1.1.0", msi, "https://github.com/someone-else/yk-touch-notifier-windows/releases/download/v1.1.0/SHA256SUMS.txt"),
+		"plain HTTP":                  releaseJSON("v1.1.0", "http://github.com/VibroAxe/yk-touch-notifier-windows/releases/download/v1.1.0/yk-touch-notifier-windows-v1.1.0.msi", sums),
+		"a lookalike host":            releaseJSON("v1.1.0", "https://github.com.example.net/VibroAxe/yk-touch-notifier-windows/releases/download/v1.1.0/yk-touch-notifier-windows-v1.1.0.msi", sums),
+		"a path that climbs out":      releaseJSON("v1.1.0", download+"../../../../x/y.msi", sums),
+		"a tag that is not a version": releaseJSON("nightly", msi, sums),
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -98,94 +105,22 @@ func TestParseReleaseRefuses(t *testing.T) {
 }
 
 func TestVerify(t *testing.T) {
-	zip := []byte("the release zip")
+	msi := []byte("the release zip")
 	// sha256("the release zip"), worked out independently with Get-FileHash
 	const sum = "7084fcbf16571544adf616efd599a5afe267efc293b2939d63fa9bcf69b545d6"
-	sums := []byte(sum + "  yk-touch-notifier-windows-v0.4.0.zip\r\n" +
+	sums := []byte(sum + "  yk-touch-notifier-windows-v1.1.0.msi\r\n" +
 		"0000000000000000000000000000000000000000000000000000000000000000  yktn-relay.exe\r\n")
-	if err := update.Verify(zip, "yk-touch-notifier-windows-v0.4.0.zip", sums); err != nil {
-		t.Fatalf("a matching zip was refused: %v", err)
+	if err := update.Verify(msi, "yk-touch-notifier-windows-v1.1.0.msi", sums); err != nil {
+		t.Fatalf("a matching MSI was refused: %v", err)
 	}
-	if err := update.Verify([]byte("something else"), "yk-touch-notifier-windows-v0.4.0.zip", sums); err == nil {
-		t.Fatal("a zip that does not match was accepted")
+	if err := update.Verify([]byte("something else"), "yk-touch-notifier-windows-v1.1.0.msi", sums); err == nil {
+		t.Fatal("an MSI that does not match was accepted")
 	}
-	if err := update.Verify(zip, "yk-touch-notifier-windows-v0.5.0.zip", sums); err == nil {
-		t.Fatal("a zip with no line in SHA256SUMS.txt was accepted")
+	if err := update.Verify(msi, "yk-touch-notifier-windows-v1.2.0.msi", sums); err == nil {
+		t.Fatal("an MSI with no line in SHA256SUMS.txt was accepted")
 	}
-	if err := update.Verify(zip, "yk-touch-notifier-windows-v0.4.0.zip", []byte(strings.ToUpper(sum)+"  yk-touch-notifier-windows-v0.4.0.zip\n")); err != nil {
+	if err := update.Verify(msi, "yk-touch-notifier-windows-v1.1.0.msi", []byte(strings.ToUpper(sum)+"  yk-touch-notifier-windows-v1.1.0.msi\n")); err != nil {
 		t.Fatalf("an upper-case checksum was refused: %v", err)
-	}
-}
-
-func zipOf(t *testing.T, files map[string]string) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	w := zip.NewWriter(&buf)
-	for name, body := range files {
-		f, err := w.Create(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.Write([]byte(body))
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
-func TestExtract(t *testing.T) {
-	dir := t.TempDir()
-	data := zipOf(t, map[string]string{
-		"install.ps1":       "installer",
-		"yktn-relay.exe":    "relay",
-		`docs\notes.txt`:    "Windows PowerShell 5.1 writes backslashes",
-		"docs/images/a.png": "png",
-	})
-	if err := update.Extract(data, dir); err != nil {
-		t.Fatal(err)
-	}
-	for name, want := range map[string]string{
-		"install.ps1":                            "installer",
-		"yktn-relay.exe":                         "relay",
-		filepath.Join("docs", "notes.txt"):       "Windows PowerShell 5.1 writes backslashes",
-		filepath.Join("docs", "images", "a.png"): "png",
-	} {
-		got, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil || string(got) != want {
-			t.Errorf("%s = %q, %v; want %q", name, got, err, want)
-		}
-	}
-}
-
-func TestExtractRefuses(t *testing.T) {
-	cases := map[string]map[string]string{
-		"an entry that climbs out":         {"install.ps1": "x", "../evil.ps1": "x"},
-		"one that climbs out with \\":      {"install.ps1": "x", `..\evil.ps1`: "x"},
-		"an absolute path":                 {"install.ps1": "x", "/evil.ps1": "x"},
-		"a drive path":                     {"install.ps1": "x", `C:\evil.ps1`: "x"},
-		"a zip with no installer":          {"yktn-relay.exe": "x"},
-		"an installer only in a subfolder": {"sub/install.ps1": "x"},
-		"not a zip at all":                 nil,
-	}
-	for name, files := range cases {
-		t.Run(name, func(t *testing.T) {
-			parent := t.TempDir()
-			dir := filepath.Join(parent, "out")
-			data := []byte("not a zip")
-			if files != nil {
-				data = zipOf(t, files)
-			}
-			if err := update.Extract(data, dir); err == nil {
-				t.Fatal("accepted")
-			}
-			if _, err := os.Stat(filepath.Join(parent, "evil.ps1")); err == nil {
-				t.Fatal("wrote outside the folder")
-			}
-			if _, err := os.Stat(`C:\evil.ps1`); err == nil {
-				t.Fatal(`wrote C:\evil.ps1`)
-			}
-		})
 	}
 }
 

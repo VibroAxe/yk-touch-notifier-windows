@@ -2,10 +2,10 @@ package main
 
 // The update check: at start, a release build asks GitHub for the latest
 // release and, if it is newer and not skipped, says so from the Tray. The
-// user's Update downloads the release zip, checks it against the release's
-// SHA256SUMS.txt, unpacks it and runs its install.ps1 -Yes as a separate,
-// hidden process; the installer stops this Notifier, replaces both programs
-// and starts the new Notifier. The next start reports how it went.
+// user's Update downloads the release's MSI, checks it against the release's
+// SHA256SUMS.txt and runs it silently with msiexec (CONNECTNOW=1); the MSI
+// stops this Notifier, replaces both programs and starts the new Notifier.
+// The next start reports how it went.
 
 import (
 	"fmt"
@@ -33,7 +33,7 @@ const (
 	checkTimeout    = 15 * time.Second
 	downloadTimeout = 5 * time.Minute
 	maxReply        = 1 << 20  // GitHub's reply about a release
-	maxDownload     = 64 << 20 // a release zip is a few MB
+	maxDownload     = 64 << 20 // a release MSI is about 12 MB
 	staleDownloads  = 10 * time.Minute
 	downloadPrefix  = "yktn-update-"
 )
@@ -63,6 +63,9 @@ func statePath() string { return filepath.Join(logDir(), "state.json") }
 
 func updateLog() string { return filepath.Join(logDir(), "update.log") }
 
+// msiLog is Windows Installer's own log of the last update (msiexec /l*v).
+func msiLog() string { return filepath.Join(logDir(), "update-msiexec.log") }
+
 // startUpdates reports how an update started on an earlier run went, clears
 // away old downloads and, if allowed, checks for a newer release in the
 // background. It never delays the Notifier starting.
@@ -85,7 +88,7 @@ func startUpdates(check bool) {
 }
 
 // removeOldDownloads deletes download folders from earlier updates, leaving
-// any young enough that an installer might still be running from it.
+// any young enough that msiexec might still be running from it.
 func removeOldDownloads() {
 	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), downloadPrefix+"*"))
 	for _, d := range dirs {
@@ -206,9 +209,9 @@ func plainNotes(notes string, limit int) string {
 	return strings.TrimSpace(notes[:cut]) + "…"
 }
 
-// runUpdate downloads, checks and unpacks r, then starts its installer and
-// waits. The installer normally stops this process; if it is still here when
-// the installer exits, the update did not happen.
+// runUpdate downloads and checks r's MSI, then runs it and waits. The MSI
+// normally stops this process; if it is still here when msiexec exits, the
+// update did not happen.
 func runUpdate(r update.Release) {
 	fail := func(err error) {
 		os.WriteFile(updateLog(), []byte(fmt.Sprintf("%s  update to %s: %v\r\n", time.Now().Format(time.RFC3339), r.Tag, err)), 0o600)
@@ -224,18 +227,23 @@ func runUpdate(r update.Release) {
 		fail(err)
 		return
 	}
-	zip, err := get(r.ZipURL, downloadTimeout, maxDownload)
+	msi, err := get(r.MsiURL, downloadTimeout, maxDownload)
 	if err != nil {
 		fail(err)
 		return
 	}
-	if err := update.Verify(zip, r.ZipName, sums); err != nil {
+	if err := update.Verify(msi, r.MsiName, sums); err != nil {
 		fail(err)
 		return
 	}
 	dir := filepath.Join(os.TempDir(), downloadPrefix+r.Tag)
 	os.RemoveAll(dir)
-	if err := update.Extract(zip, dir); err != nil {
+	msiPath := filepath.Join(dir, r.MsiName)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		fail(err)
+		return
+	}
+	if err := os.WriteFile(msiPath, msi, 0o600); err != nil {
 		fail(err)
 		return
 	}
@@ -252,13 +260,15 @@ func runUpdate(r update.Release) {
 		return
 	}
 	defer log.Close()
-	fmt.Fprintf(log, "%s  updating %s to %s from %s\r\n", time.Now().Format(time.RFC3339), version, r.Tag, dir)
+	fmt.Fprintf(log, "%s  updating %s to %s with %s (Windows Installer's log: %s)\r\n",
+		time.Now().Format(time.RFC3339), version, r.Tag, msiPath, msiLog())
 
-	powershell := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-	cmd := exec.Command(powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-		"-File", filepath.Join(dir, "install.ps1"), "-Yes")
+	// CONNECTNOW=1: the update is the user's yes to restarting GnuPG, and
+	// the MSI changes gpg-agent.conf only if it does not already use the
+	// installed Relay.
+	msiexec := filepath.Join(os.Getenv("SystemRoot"), "System32", "msiexec.exe")
+	cmd := exec.Command(msiexec, "/i", msiPath, "/qn", "CONNECTNOW=1", "/l*v", msiLog())
 	cmd.Dir = dir
-	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	if err := cmd.Start(); err != nil {
 		st.Updating = ""
@@ -268,12 +278,14 @@ func runUpdate(r update.Release) {
 	}
 	err = cmd.Wait()
 
-	// Still running: the installer stopped before replacing this Notifier.
+	// Still running: the MSI stopped before replacing this Notifier.
 	st = update.LoadState(statePath())
 	st.Updating = ""
 	update.SaveState(statePath(), st)
 	if err == nil {
-		err = fmt.Errorf("the installer finished but this Notifier was not replaced")
+		err = fmt.Errorf("msiexec finished but this Notifier was not replaced")
+	} else {
+		err = fmt.Errorf("msiexec: %w", err) // e.g. exit status 1618: another installation is in progress
 	}
 	fmt.Fprintf(log, "%s  %v\r\n", time.Now().Format(time.RFC3339), err)
 	postedMu.Lock()

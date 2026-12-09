@@ -1,17 +1,14 @@
 // Package update decides whether a newer release of yk-touch-notifier-windows
 // is worth offering, reads GitHub's reply about the latest release, and
-// checks and unpacks what is downloaded. It does no networking itself.
+// checks the MSI that is downloaded. It does no networking itself.
 package update
 
 import (
-	"archive/zip"
-	"bytes"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -87,14 +84,16 @@ type Release struct {
 	Tag     string // e.g. v0.4.0
 	Page    string // the release's page, for its notes
 	Notes   string // the release notes as written (Markdown)
-	ZipName string
-	ZipURL  string
+	MsiName string
+	MsiURL  string
 	SumsURL string
 }
 
 // ParseRelease reads GitHub's reply about the latest release. It refuses a
-// reply whose tag is not a plain version or whose zip and checksums are not
+// reply whose tag is not a plain version or whose MSI and checksums are not
 // both downloads from this repository's own release of that tag over HTTPS.
+// (Releases also carry a zip, for updaters before v1.1.0; this one never
+// uses it.)
 func ParseRelease(body []byte) (Release, error) {
 	var reply struct {
 		Tag    string `json:"tag_name"`
@@ -111,19 +110,19 @@ func ParseRelease(body []byte) (Release, error) {
 	if !Releasable(reply.Tag) {
 		return Release{}, fmt.Errorf("latest release %q is not a version", reply.Tag)
 	}
-	r := Release{Tag: reply.Tag, Notes: reply.Body, ZipName: "yk-touch-notifier-windows-" + reply.Tag + ".zip"}
+	r := Release{Tag: reply.Tag, Notes: reply.Body, MsiName: "yk-touch-notifier-windows-" + reply.Tag + ".msi"}
 	if reply.Page == repoURL+"/releases/tag/"+reply.Tag {
 		r.Page = reply.Page
 	}
 	for _, a := range reply.Assets {
 		switch a.Name {
-		case r.ZipName:
-			r.ZipURL = a.URL
+		case r.MsiName:
+			r.MsiURL = a.URL
 		case sumsName:
 			r.SumsURL = a.URL
 		}
 	}
-	for _, f := range []struct{ name, url string }{{r.ZipName, r.ZipURL}, {sumsName, r.SumsURL}} {
+	for _, f := range []struct{ name, url string }{{r.MsiName, r.MsiURL}, {sumsName, r.SumsURL}} {
 		if f.url == "" {
 			return Release{}, fmt.Errorf("release %s has no %s", r.Tag, f.name)
 		}
@@ -153,74 +152,6 @@ func Verify(data []byte, name string, sums []byte) error {
 		return nil
 	}
 	return fmt.Errorf("%s has no line for %s", sumsName, name)
-}
-
-// maxExtract caps what one release zip may unpack to; a release is a few MB.
-const maxExtract = 256 << 20
-
-// Extract unpacks a release zip into dir, which it creates. It refuses the
-// whole zip, before writing anything, if any entry would land outside dir
-// or there is no install.ps1 at the top.
-func Extract(data []byte, dir string) error {
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return err
-	}
-	type entry struct {
-		f    *zip.File
-		path string
-	}
-	var entries []entry
-	installer := false
-	for _, f := range zr.File {
-		name := strings.ReplaceAll(f.Name, `\`, "/")
-		if strings.HasSuffix(name, "/") {
-			continue // folders are made as files need them
-		}
-		local := filepath.FromSlash(name)
-		if !filepath.IsLocal(local) {
-			return fmt.Errorf("refusing zip entry %q", f.Name)
-		}
-		if name == "install.ps1" {
-			installer = true
-		}
-		entries = append(entries, entry{f, filepath.Join(dir, local)})
-	}
-	if !installer {
-		return fmt.Errorf("the zip has no install.ps1")
-	}
-	var total int64
-	for _, e := range entries {
-		if err := os.MkdirAll(filepath.Dir(e.path), 0o700); err != nil {
-			return err
-		}
-		n, err := writeEntry(e.f, e.path, maxExtract-total)
-		if err != nil {
-			return err
-		}
-		total += n
-	}
-	return nil
-}
-
-func writeEntry(f *zip.File, path string, room int64) (int64, error) {
-	r, err := f.Open()
-	if err != nil {
-		return 0, err
-	}
-	defer r.Close()
-	w, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return 0, err
-	}
-	n, err := io.Copy(w, io.LimitReader(r, room+1))
-	if cerr := w.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil && n > room {
-		err = fmt.Errorf("the zip unpacks to more than %d bytes", maxExtract)
-	}
-	return n, err
 }
 
 // State is what the Notifier remembers between starts, kept apart from the

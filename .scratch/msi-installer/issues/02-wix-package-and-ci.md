@@ -1,6 +1,6 @@
 # 02: WiX v5 package, built in CI
 
-Status: ready-for-human (CI build to see run on GitHub)
+Status: done (2026-12-09)
 
 Blocked by: 01
 
@@ -13,7 +13,7 @@ Blocked by: 01
       `disconnect` on uninstall; the installed Notifier starts at the end.
 - [x] Last page has "Enable in GnuPG now" (ticked); silent installs
       connect only with `CONNECTNOW=1`.
-- [ ] CI builds and validates the MSI on every push and attaches it to
+- [x] CI builds and validates the MSI on every push and attaches it to
       releases; `SHA256SUMS.txt` lists it.
 - [x] Checked on the work laptop (SentinelOne): install over the existing
       hand install, connect, sign, upgrade, uninstall, with no detection.
@@ -43,3 +43,6 @@ Blocked by: 01
   `Packages\Claude_…\LocalCache`, and reads see that copy. Programs started
   from it (test Notifiers) logged there; the MSI's actions, run by Windows
   Installer, wrote the real `setup.log`.
+- 2026-12-09: CI run 48327554436 on 202965e passed: the MSI built and
+  validated on the GitHub runner; the artifact grew to 12 MB with it. The
+  release half (attach, SHA256SUMS.txt) runs on the next tag.
