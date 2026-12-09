@@ -72,6 +72,9 @@ var badge = map[session.Kind]rune{
 func init() { runtime.LockOSThread() } // the windows and their message loop live on the main thread
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == setupFlag {
+		os.Exit(setup(os.Args[2:]))
+	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "yktn-notifier:", err)
 		os.Exit(1)

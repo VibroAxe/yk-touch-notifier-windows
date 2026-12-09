@@ -24,6 +24,7 @@ var (
 	procCreateBitmap           = gdi32.NewProc("CreateBitmap")
 	procShellNotifyIconW       = shell32.NewProc("Shell_NotifyIconW")
 	procShellExecuteW          = shell32.NewProc("ShellExecuteW")
+	procFindWindowExW          = user32.NewProc("FindWindowExW")
 
 	procSetWinEventHook          = user32.NewProc("SetWinEventHook")
 	procIsWindowVisible          = user32.NewProc("IsWindowVisible")
@@ -132,6 +133,7 @@ const (
 
 	// the Tray
 	wmNull              = 0x0000
+	wmClose             = 0x0010 // the setup's prepare asks a running Notifier to quit
 	wmRButtonUp         = 0x0205
 	wmTray              = wmApp + 3 // the tray icon's callback message
 	wmUpdateAvailable   = wmApp + 4 // the update check found a release
@@ -162,6 +164,8 @@ const (
 	mbOK               = 0x0
 	mbIconWarning      = 0x30
 	mbYesNoCancel      = 0x3
+	mbYesNo            = 0x4
+	mbIconQuestion     = 0x20
 	mbIconInformation  = 0x40
 	mbSetForeground    = 0x10000
 	idYes              = 6

@@ -2,9 +2,10 @@ package main
 
 // The Tray: a notification-area icon whose menu pauses and resumes Touch
 // Prompts, shows a test prompt, opens the settings file and the log folder,
-// offers a newer release (see updater.go), and quits. It owns a hidden
-// window of its own for the icon's messages, and passes requests to control;
-// it never touches GnuPG itself.
+// offers a newer release (see updater.go), offers to connect gpg-agent to
+// the Relay when it does not use it (see setup.go), and quits. It owns a
+// hidden window of its own for the icon's messages, and passes requests to
+// control; apart from that connect, it never touches GnuPG itself.
 
 import (
 	"fmt"
@@ -40,6 +41,7 @@ const (
 	menuNote
 	menuUpdate
 	menuWhatsNew
+	menuConnect
 )
 
 const trayID = 1
@@ -123,6 +125,10 @@ func trayProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	case message == wmUpdateFailed:
 		onUpdateFailed()
 		return 0
+	case message == wmClose: // the installer asking this Notifier to quit
+		removeTray()
+		procPostQuitMessage.Call(0)
+		return 0
 	case taskbarCreated != 0 && uintptr(message) == taskbarCreated:
 		notifyIcon(nimAdd)
 		return 0
@@ -146,6 +152,10 @@ func trayMenu() {
 		if available.Page != "" {
 			item(mfString, menuWhatsNew, "What's new in "+available.Tag)
 		}
+		item(mfSeparator, 0, "")
+	}
+	if canConnect() {
+		item(mfString, menuConnect, "Enable in GnuPG…")
 		item(mfSeparator, 0, "")
 	}
 	if paused {
@@ -180,6 +190,8 @@ func trayMenu() {
 		ask(requestTest)
 	case menuUpdate:
 		offerUpdate()
+	case menuConnect:
+		offerConnect()
 	case menuWhatsNew:
 		if available != nil && available.Page != "" {
 			shellOpen("open", available.Page, "")
