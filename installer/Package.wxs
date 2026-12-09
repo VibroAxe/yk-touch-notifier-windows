@@ -1,0 +1,108 @@
+<!--
+  The MSI for yk-touch-notifier-windows: a per-user install with no
+  administrator rights, built with WiX v5. See .scratch/msi-installer/spec.md.
+
+  Build (from the repository root, after building both exes into dist\):
+    wix build installer\Package.wxs -ext WixToolset.UI.wixext -arch x64
+      -d Version=1.2.3 -d BinDir=dist\ -o dist\yk-touch-notifier-windows-v1.2.3.msi
+
+  The GnuPG work is done by yktn-notifier.exe's setup actions (setup.go):
+    prepare     before anything changes, from a copy in the Binary table, so
+                it works whatever version (if any) is installed
+    connect     after install: from the last page's checkbox, or with
+                CONNECTNOW=1 on a silent install
+    disconnect  on uninstall, but not when an upgrade removes the old version
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="YubiKey Touch Notifier"
+           Manufacturer="James Kinsman"
+           Version="$(Version)"
+           UpgradeCode="6BB88F68-9008-4125-9223-C13B3CE6ED1D"
+           Scope="perUser"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/VibroAxe/yk-touch-notifier-windows" />
+
+    <!-- %LOCALAPPDATA%\Programs\yk-touch-notifier-windows, where install.ps1
+         put the programs. (A per-user package's ProgramFilesFolder is not
+         redirected, so the folder is named outright.) -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="yk-touch-notifier-windows" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Per-user components keep their key path in HKCU, as Windows
+         Installer expects for files in the user's profile. That needs fixed
+         component GUIDs: never change them. -->
+    <ComponentGroup Id="Programs" Directory="INSTALLFOLDER">
+      <Component Id="Relay" Guid="334B9401-D4B9-4D58-AD45-113B6747E71C">
+        <File Id="RelayExe" Source="$(BinDir)yktn-relay.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\yk-touch-notifier-windows\Installer"
+                       Name="Relay" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Notifier" Guid="2E011BA4-29C1-40CF-9D9A-2A265694FDD8">
+        <File Id="NotifierExe" Source="$(BinDir)yktn-notifier.exe" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\yk-touch-notifier-windows\Installer"
+                       Name="Notifier" Type="integer" Value="1" KeyPath="yes" />
+        <!-- Start at sign-in: the same Run value install.ps1 wrote, so an
+             install made by it is taken over rather than doubled. -->
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                       Name="yk-touch-notifier-windows" Type="string"
+                       Value="&quot;[#NotifierExe]&quot;" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="Programs" />
+    </Feature>
+
+    <!-- Setup actions. -->
+    <Binary Id="SetupExe" SourceFile="$(BinDir)yktn-notifier.exe" />
+
+    <CustomAction Id="Prepare" BinaryRef="SetupExe"
+                  ExeCommand="--yktn-setup prepare &quot;[INSTALLFOLDER]yktn-relay.exe&quot;"
+                  Execute="immediate" Return="ignore" />
+    <CustomAction Id="ConnectSilently" FileRef="NotifierExe"
+                  ExeCommand="--yktn-setup connect &quot;[#RelayExe]&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="ConnectFromDialog" FileRef="NotifierExe"
+                  ExeCommand="--yktn-setup connect &quot;[#RelayExe]&quot;"
+                  Execute="immediate" Return="ignore" />
+    <CustomAction Id="Disconnect" FileRef="NotifierExe"
+                  ExeCommand="--yktn-setup disconnect &quot;[#RelayExe]&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="StartNotifier" FileRef="NotifierExe" ExeCommand=""
+                  Execute="immediate" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <!-- Before InstallValidate, so the files are free when Windows
+           Installer checks whether any are in use. -->
+      <Custom Action="Prepare" After="CostFinalize" />
+      <Custom Action="Disconnect" Before="RemoveFiles"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="ConnectSilently" After="InstallFiles"
+              Condition="CONNECTNOW=&quot;1&quot; AND NOT REMOVE=&quot;ALL&quot;" />
+      <Custom Action="StartNotifier" After="InstallFinalize"
+              Condition="NOT REMOVE=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <!-- Interactive install: licence, progress, then a last page whose
+         ticked checkbox enables the Relay in GnuPG. -->
+    <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT"
+              Value="Enable in GnuPG now (adds the scdaemon-program line to gpg-agent.conf and restarts GnuPG)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <UI>
+      <ui:WixUI Id="WixUI_Minimal" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="ConnectFromDialog"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

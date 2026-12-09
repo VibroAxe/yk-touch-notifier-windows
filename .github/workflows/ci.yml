@@ -74,6 +74,19 @@ jobs:
               "$cmd.exe is missing its version resource"; exit 1
             }
           }
+          # The MSI (installer/Package.wxs), from these exes. Its version is
+          # the first three parts: 1.2.3 for tag v1.2.3, 0.0.0 otherwise.
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $wix = Join-Path $env:USERPROFILE '.dotnet\tools\wix.exe'
+          & $wix extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $msi = "dist/yk-touch-notifier-windows-$version.msi"
+          & $wix build installer/Package.wxs -ext WixToolset.UI.wixext -arch x64 -pdbtype none `
+            -d "Version=$($numeric -replace '\.0$', '')" -d "BinDir=$PWD\dist\" -o $msi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $wix msi validate $msi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -99,7 +112,8 @@ jobs:
         run: |
           $zip = "yk-touch-notifier-windows-$env:GITHUB_REF_NAME.zip"
           Compress-Archive -Path yk-touch-notifier-windows/* -DestinationPath $zip
-          $files = @($zip) + (Get-ChildItem yk-touch-notifier-windows/*.exe | ForEach-Object FullName)
+          $msi = (Get-Item "yk-touch-notifier-windows/yk-touch-notifier-windows-$env:GITHUB_REF_NAME.msi").FullName
+          $files = @($zip, $msi) + (Get-ChildItem yk-touch-notifier-windows/*.exe | ForEach-Object FullName)
           $sums = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
           $sums | Set-Content -Encoding ascii SHA256SUMS.txt
           # The release notes are the annotated tag's message (there is no
@@ -110,8 +124,8 @@ jobs:
           $message = if ($ref.object.type -eq 'tag') { (gh api "repos/$repo/git/tags/$($ref.object.sha)" | ConvertFrom-Json).message }
           if ($message -and $message.Trim()) {
             [IO.File]::WriteAllText("$PWD/notes.md", $message)
-            gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --notes-file notes.md
+            gh release create $env:GITHUB_REF_NAME $msi $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --notes-file notes.md
           } else {
-            gh release create $env:GITHUB_REF_NAME $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --generate-notes
+            gh release create $env:GITHUB_REF_NAME $msi $zip SHA256SUMS.txt --repo $repo --title $env:GITHUB_REF_NAME --generate-notes
           }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
