@@ -269,8 +269,9 @@ steps that touch GnuPG are the Notifier's own `--yktn-setup` actions
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same checks and
 builds, including the MSI, on every push; each run keeps the MSI as an
 artifact of its own. Pushing an annotated version tag publishes a release
-with the MSI, the zip (for updaters before v1.1.0), both exes and their
-checksums; the tag's message becomes the release notes.
+with the MSI, the zip (for updaters before v1.1.0) and `SHA256SUMS.txt`,
+which also lists both exes inside the MSI; the tag's message becomes the
+release notes.
 Create the tag with `--cleanup=verbatim`, or git drops every line starting
 with `#` as a comment, Markdown headings included:
 

@@ -1,6 +1,6 @@
 # 04: The zip carries the MSI for older updaters
 
-Status: ready-for-human (live check after v1.1.0 is released)
+Status: done (2026-12-09)
 
 Blocked by: 02
 
@@ -11,7 +11,7 @@ need `install.ps1` at its top and run it with `-Yes`.
       `msiexec /i <msi> /qn CONNECTNOW=1` and waits, README, LICENSE.
 - [x] `install.ps1`'s real work, `install-common.ps1` and `uninstall.ps1`
       are removed from the repo.
-- [ ] Checked: a v1.0.0 script install updates from the tray to the MSI,
+- [x] Checked: a v1.0.0 script install updates from the tray to the MSI,
       and Settings > Apps then lists it.
 
 ## Comments
@@ -34,3 +34,7 @@ need `install.ps1` at its top and run it with `-Yes`.
   Installer lists 1.0.100. The laptop is left on that build.
 - Still to check live, once v1.1.0 is on GitHub: a real v1.0.0 script
   install updating from the tray.
+- 2026-12-09: live. The 1.0.100 test build (still the zip updater) took
+  the tray offer of v1.1.0 through the shim: Windows Installer lists
+  1.1.0, the 1.1.0.0 Notifier is running and gpg-agent.conf still uses
+  the installed Relay.
