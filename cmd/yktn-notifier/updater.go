@@ -50,11 +50,14 @@ const (
 var (
 	available *update.Release // a release on offer, until acted on
 	updating  bool
+	checking  bool // a check from the menu is under way
 	balloon   int
 
 	postedMu sync.Mutex
 	posted   struct {
 		release *update.Release
+		manual  bool   // release came from a check from the menu
+		checked string // what a check from the menu found instead
 		failure string
 	}
 )
@@ -83,7 +86,7 @@ func startUpdates(check bool) {
 	}
 	go removeOldDownloads()
 	if check && update.Releasable(version) {
-		go checkForUpdate(st.Skipped)
+		go checkForUpdate(st.Skipped, false)
 	}
 }
 
@@ -134,32 +137,88 @@ func get(u string, timeout time.Duration, limit int64) ([]byte, error) {
 	return data, err
 }
 
-// checkForUpdate asks GitHub for the latest release; any failure is silent.
-func checkForUpdate(skipped string) {
+// checkForUpdate asks GitHub for the latest release. The check at start is
+// silent unless it finds one; a check from the menu (manual) ignores a
+// skipped release and always reports what it found.
+func checkForUpdate(skipped string, manual bool) {
+	found := func(text string) {
+		if !manual {
+			return
+		}
+		postedMu.Lock()
+		posted.checked = text
+		postedMu.Unlock()
+		procPostMessageW.Call(trayHwnd, wmUpdateChecked, 0, 0)
+	}
 	body, err := get(update.LatestURL, checkTimeout, maxReply)
 	if err != nil {
+		found("Could not check for updates: " + err.Error())
 		return
 	}
 	r, err := update.ParseRelease(body)
-	if err != nil || !update.Offer(version, r.Tag, skipped) {
+	if err != nil {
+		found("Could not check for updates: " + err.Error())
+		return
+	}
+	if !update.Offer(version, r.Tag, skipped) {
+		found(fmt.Sprintf("yk-touch-notifier-windows %s is the latest release.", version))
 		return
 	}
 	postedMu.Lock()
 	posted.release = &r
+	posted.manual = manual
 	postedMu.Unlock()
 	procPostMessageW.Call(trayHwnd, wmUpdateAvailable, 0, 0)
 }
 
+// checkNow is the menu's Check for updates.
+func checkNow() {
+	if checking || updating {
+		return
+	}
+	if !update.Releasable(version) {
+		showBalloon("No update check", "This is a development build ("+version+"), which never checks for updates.", false, balloonNone)
+		return
+	}
+	checking = true
+	go checkForUpdate("", true)
+}
+
+// onUpdateChecked runs on the main thread when a check from the menu found
+// nothing to offer.
+func onUpdateChecked() {
+	checking = false
+	postedMu.Lock()
+	text := posted.checked
+	postedMu.Unlock()
+	if text == "" {
+		return
+	}
+	if strings.HasPrefix(text, "Could not") {
+		showBalloon("Update check failed", text, true, balloonNone)
+		return
+	}
+	showBalloon("Up to date", text, false, balloonNone)
+}
+
 // onUpdateAvailable runs on the main thread when a check finds a release.
+// A check from the menu goes straight to the question.
 func onUpdateAvailable() {
 	postedMu.Lock()
-	r := posted.release
-	posted.release = nil
+	r, manual := posted.release, posted.manual
+	posted.release, posted.manual = nil, false
 	postedMu.Unlock()
+	if manual {
+		checking = false
+	}
 	if r == nil || updating {
 		return
 	}
 	available = r
+	if manual {
+		offerUpdate()
+		return
+	}
 	showBalloon("Update available", "yk-touch-notifier-windows "+r.Tag+" is available (you have "+version+"). Click to update.", false, balloonOffer)
 }
 

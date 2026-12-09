@@ -118,6 +118,10 @@ paused; Windows may put it in the overflow until you pin it). Click it for:
   is not there yet, then opens it (in Notepad if no editor is set for `.json`).
 - **Open log folder:** where the Relay's diagnostic log goes when `relayLog`
   is on.
+- **Check for updates:** asks GitHub now, even with `checkForUpdates` off
+  or a version skipped. A newer release goes straight to the update
+  question; otherwise a notification says you are up to date, or why the
+  check failed.
 - **Quit:** stops the Notifier. GnuPG carries on; the Notifier starts again
   when you next sign in, or from its Start menu shortcut.
 

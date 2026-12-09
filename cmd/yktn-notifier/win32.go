@@ -138,6 +138,7 @@ const (
 	wmTray              = wmApp + 3 // the tray icon's callback message
 	wmUpdateAvailable   = wmApp + 4 // the update check found a release
 	wmUpdateFailed      = wmApp + 5 // an update gave up
+	wmUpdateChecked     = wmApp + 6 // a check from the menu found nothing to offer
 	ninBalloonUserClick = 0x0405    // WM_USER + 5, in the callback's lParam
 
 	nimAdd      = 0
