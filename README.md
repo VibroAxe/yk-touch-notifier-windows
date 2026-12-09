@@ -18,31 +18,48 @@ FIDO2 and PIV are out of scope.
 > recognises Touch Waits; the Notifier shows the Touch Prompt in the middle of
 > the window you are working in, adding a glow round it after 5 s and round
 > the whole monitor after 10 s, with a close button and settings for its
-> position and colours (tickets 02 to 05). It has a tray icon (ticket 06) and
-> installs per user without administrator rights (ticket 07), and offers
+> position and colours (tickets 02 to 05). It has a tray icon (ticket 06),
+> installs per user from an MSI without administrator rights, and offers
 > new releases when it starts (ticket 10).
 
 ## Install
 
-1. Download `yk-touch-notifier-windows-<version>.zip` from
-   [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases)
-   and unzip it. `SHA256SUMS.txt` on the same page lets you check the download.
-   See the [Code signing policy](#code-signing-policy) for how releases are
-   signed.
-2. In the unzipped folder, run:
+1. Download `yk-touch-notifier-windows-<version>.msi` from
+   [Releases](https://github.com/VibroAxe/yk-touch-notifier-windows/releases).
+   `SHA256SUMS.txt` on the same page lets you check the download. See the
+   [Code signing policy](#code-signing-policy) for how releases are signed.
+2. Double-click it. It installs for your account only, so there is no
+   administrator prompt.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
+The MSI puts both programs in
+`%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\`, starts the Notifier now
+and whenever you sign in, and lists **YubiKey Touch Notifier** in
+**Settings > Apps**. Installing a newer MSI over it upgrades in place.
 
-The installer copies both programs to
-`%LOCALAPPDATA%\Programs\yk-touch-notifier-windows\` and checks that Windows
-will run the Relay. If Windows won't, it stops without touching GnuPG. It then
-starts the Notifier now and whenever you sign in. Finally, it shows the
-`scdaemon-program` line for `gpg-agent.conf`. Only if you agree does it add the
-line and restart GnuPG's daemons. Any other `scdaemon-program` line is turned
-into a comment, and uninstall turns it back. Running the installer again
-upgrades in place and never adds a second line.
+GnuPG has to be told to use the Relay. The last page of the installer has a
+ticked box, **Enable in GnuPG now**: it adds
+`scdaemon-program <path to yktn-relay.exe>` to `gpg-agent.conf` and restarts
+GnuPG's daemons (`gpgconf --kill all`, which cancels a card operation in
+progress). Any other `scdaemon-program` line is turned into a comment, and
+uninstalling turns it back. It never adds a second line. If you untick it,
+the tray's **Enable in GnuPG…** does the same later.
+
+For a silent install (for example, deployed by your IT team), add
+`CONNECTNOW=1` to enable it in GnuPG as well; without it, GnuPG is left
+alone:
+
+```powershell
+msiexec /i yk-touch-notifier-windows-v1.2.3.msi /qn CONNECTNOW=1
+```
+
+### Moving over from install.ps1
+
+Releases up to v1.0.0 installed with `install.ps1`. The MSI takes over that
+install: same folder, same sign-in entry, and it stops the old Notifier
+first. Either run the MSI, or let the old version's tray **Update to…**
+do it: the release zip still holds an `install.ps1`, which now just runs
+the MSI inside it silently with `CONNECTNOW=1`. The old `uninstall.ps1` is
+gone; uninstall from **Settings > Apps**.
 
 ## Updates
 
@@ -52,13 +69,13 @@ v<version>…** and **What's new in v<version>**. Update asks first: **Yes**
 updates now, **No** skips that version until a newer one comes out, and
 **Cancel** asks again next time.
 
-Updating downloads the release zip from this repository's Releases page,
-refuses it unless it matches its SHA-256 in `SHA256SUMS.txt`, and runs its
-`install.ps1 -Yes` in the background. That replaces both programs, restarts
-GnuPG's daemons (`gpgconf --kill all`, which cancels a card operation in
-progress) and starts the new Notifier. If the update fails, the Notifier you
-had keeps running, and a notification points at `update.log` in the log
-folder.
+Updating downloads the release's MSI from this repository's Releases page,
+refuses it unless it matches its SHA-256 in `SHA256SUMS.txt`, and runs it
+silently (`msiexec /qn CONNECTNOW=1`). That replaces both programs and
+starts the new Notifier; GnuPG is restarted only if it is using the Relay
+(or was not yet enabled). If the update fails, the Notifier you had keeps
+running, and a notification points at `update.log` in the log folder, next
+to Windows Installer's own log, `update-msiexec.log`.
 
 The check sends GitHub nothing beyond an ordinary request for the latest
 release. Development builds (anything not built from a release tag) never
@@ -66,21 +83,21 @@ check. To turn the check off, set
 `"checkForUpdates": false` (see [Settings](#settings)). Offline or with GitHub
 unavailable, nothing is shown.
 
-From a source checkout, `install.ps1` uses `yktn-relay.exe` and
-`yktn-notifier.exe` if they sit next to it, or the folder given with
-`-From`. Otherwise it builds them with Go. `-Yes` answers every question.
-
 ## Uninstall
 
+In **Settings > Apps**, find **YubiKey Touch Notifier** and choose
+**Uninstall**. Or:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+msiexec /x yk-touch-notifier-windows-v1.2.3.msi /qn
 ```
 
-This removes the `scdaemon-program` line, turns back anything install turned
-into a comment, and leaves the rest of `gpg-agent.conf` exactly as it was. It
-then restarts GnuPG's daemons and stops the Notifier. Finally, it removes the
-sign-in entry and the programs. Settings and logs are kept unless you add
-`-RemoveSettings`.
+This removes the `scdaemon-program` line, turns back anything the install
+turned into a comment, and leaves the rest of `gpg-agent.conf` exactly as it
+was. It then restarts GnuPG's daemons, stops the Notifier, and removes the
+sign-in entry and the programs. Settings and logs are kept, in
+`%APPDATA%\yk-touch-notifier-windows\` and
+`%LOCALAPPDATA%\yk-touch-notifier-windows\`.
 
 ## Tray icon
 
@@ -89,6 +106,9 @@ paused; Windows may put it in the overflow until you pin it). Click it for:
 
 - **Pause prompts / Resume prompts:** stops or restarts Touch Prompts. GnuPG
   is not affected either way.
+- **Enable in GnuPG…:** shown only when `gpg-agent.conf` does not already
+  use the Relay next to this Notifier. Adds the `scdaemon-program` line and
+  restarts GnuPG's daemons, after asking; see [Install](#install).
 - **Update to v<version>… / What's new in v<version>:** shown only when a
   newer release is available; see [Updates](#updates).
 - **Show test prompt:** shows the Touch Prompt for 3 s, even while paused,
@@ -228,9 +248,29 @@ go build -o bin\yktn-relay.exe ./cmd/yktn-relay
 go build -ldflags -H=windowsgui -o bin\yktn-notifier.exe ./cmd/yktn-notifier
 ```
 
+The MSI is built from [installer/Package.wxs](installer/Package.wxs) with
+WiX v5 (needs the .NET SDK), from exes in `dist\`:
+
+```powershell
+dotnet tool install --global wix --version 5.0.2
+```
+```powershell
+wix extension add -g WixToolset.UI.wixext/5.0.2
+```
+```powershell
+wix build installer\Package.wxs -ext WixToolset.UI.wixext -arch x64 -d Version=1.2.3 -d BinDir=dist\ -o dist\yk-touch-notifier-windows-v1.2.3.msi
+```
+
+Its two ICE91 warnings are expected for a per-user package. The install
+steps that touch GnuPG are the Notifier's own `--yktn-setup` actions
+(`prepare`, `connect`, `disconnect`), run by the MSI; see
+[ADR-0007](docs/adr/0007-install-with-an-msi.md).
+
 GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs the same checks and
-builds on every push. Pushing an annotated version tag publishes a release
-with the zip and its checksums; the tag's message becomes the release notes.
+builds, including the MSI, on every push; each run keeps the MSI as an
+artifact of its own. Pushing an annotated version tag publishes a release
+with the MSI, the zip (for updaters before v1.1.0), both exes and their
+checksums; the tag's message becomes the release notes.
 Create the tag with `--cleanup=verbatim`, or git drops every line starting
 with `#` as a comment, Markdown headings included:
 
@@ -260,8 +300,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io),
 certificate by [SignPath Foundation](https://signpath.org).
 
 This applies from the first signed release; earlier releases are unsigned.
-Signed releases contain `yktn-relay.exe` and `yktn-notifier.exe`, built
-from this repository's source by GitHub Actions
+Signed releases contain `yktn-relay.exe`, `yktn-notifier.exe` and the MSI
+that installs them, built from this repository's source by GitHub Actions
 ([ci.yml](.github/workflows/ci.yml)) on GitHub-hosted runners, and signed
 only after the release has been approved by hand. Nothing from another
 project is signed under this policy.
@@ -280,7 +320,7 @@ Team roles:
   [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
   covers that request. Set `"checkForUpdates": false` in
   [Settings](#settings) to turn it off. Development builds never check.
-- **Updating:** downloads the release zip and `SHA256SUMS.txt` from this
+- **Updating:** downloads the release's MSI and `SHA256SUMS.txt` from this
   repository's Releases page, and only when you choose **Update**.
 - **Everything else stays on your PC.** The Relay talks only to gpg-agent,
   scdaemon and the Notifier on your own machine, never reads PINs or data

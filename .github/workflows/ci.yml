@@ -65,7 +65,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$version" -o dist/yktn-notifier.exe ./cmd/yktn-notifier
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item install.ps1, uninstall.ps1, install-common.ps1, README.md, LICENSE dist/
+          Copy-Item install.ps1, README.md, LICENSE dist/
           ./dist/yktn-relay.exe --yktn-version
           foreach ($cmd in $descriptions.Keys) {
             $info = (Get-Item "dist/$cmd.exe").VersionInfo
@@ -93,6 +93,13 @@ jobs:
           name: yk-touch-notifier-windows
           path: dist/
 
+      # The MSI on its own, not zipped, so a CI build can be downloaded and
+      # installed directly (the artifact takes the file's name).
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/*.msi
+          archive: false
+
   release:
     if: github.ref_type == 'tag'
     needs: build
@@ -111,8 +118,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = "yk-touch-notifier-windows-$env:GITHUB_REF_NAME.zip"
-          Compress-Archive -Path yk-touch-notifier-windows/* -DestinationPath $zip
           $msi = (Get-Item "yk-touch-notifier-windows/yk-touch-notifier-windows-$env:GITHUB_REF_NAME.msi").FullName
+          # The zip is for the tray updaters in v0.4.0 to v1.0.0, which run
+          # its install.ps1 -Yes; that hands over to the MSI inside it.
+          Compress-Archive -DestinationPath $zip -Path $msi, yk-touch-notifier-windows/install.ps1, yk-touch-notifier-windows/README.md, yk-touch-notifier-windows/LICENSE
           $files = @($zip, $msi) + (Get-ChildItem yk-touch-notifier-windows/*.exe | ForEach-Object FullName)
           $sums = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
           $sums | Set-Content -Encoding ascii SHA256SUMS.txt
